@@ -1098,8 +1098,9 @@ pub struct PlaybackSnapshot {
 fn bridge_play_options(request: vivid_sdk::presenter::BridgePlayRequest) -> vivid_sdk::PlayOptions {
     vivid_sdk::PlayOptions {
         start_pts_us: request.start_pts_us,
-        minimum_buffer_us: request.minimum_buffer_us.max(1),
-        maximum_latency_us: request.maximum_latency_us.max(1),
+        // A video-only synchronized start can require exactly zero prebuffer.
+        minimum_buffer_us: request.minimum_buffer_us,
+        maximum_latency_us: request.maximum_latency_us,
         start_policy: if request.start_policy == START_POLICY_SYNCHRONIZED {
             vivid_sdk::StartPolicy::Synchronized
         } else {
@@ -1182,4 +1183,25 @@ fn source_is_effectively_playing(
                 ..
             } if sources.get(&video).is_some_and(|video| video.playing)
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn synchronized_video_play_preserves_zero_minimum_buffer() {
+        for maximum_latency_us in [250_000, 0] {
+            let request = BridgePlayRequest {
+                minimum_buffer_us: 0,
+                maximum_latency_us,
+                start_policy: START_POLICY_SYNCHRONIZED,
+                ..default_play_request()
+            };
+            let options = bridge_play_options(request);
+            assert_eq!(options.start_policy, vivid_sdk::StartPolicy::Synchronized);
+            assert_eq!(options.minimum_buffer_us, 0);
+            assert_eq!(options.maximum_latency_us, maximum_latency_us);
+        }
+    }
 }
