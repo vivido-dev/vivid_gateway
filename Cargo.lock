@@ -1935,6 +1935,7 @@ name = "vivid_gateway"
 version = "1.5.13"
 dependencies = [
  "pollster",
+ "sha2",
  "socket2",
  "tempfile",
  "vivid_protocol",

@@ -18,6 +18,7 @@ use vivid_sdk::{
 mod builder;
 mod config;
 mod document;
+mod file_drop;
 mod input_epochs;
 mod overlay;
 mod playback;
@@ -29,6 +30,7 @@ mod window_actions;
 pub use builder::OuterBridgeBuilder;
 #[doc(inline)]
 pub use document::{DocumentInput, ExternalDocumentInput};
+pub use file_drop::ExternalFileDropEvent;
 pub use playback::{ClockState, EosState, PlaybackSnapshot};
 #[doc(inline)]
 pub use presentation_reports::PresentationReport;
@@ -115,6 +117,7 @@ impl Route {
         authentication: &Secret32,
         target_profile: &str,
         documents: bool,
+        file_drops: bool,
     ) -> io::Result<vivid_sdk::Session> {
         let mut config = match self {
             Self::Native {
@@ -134,6 +137,11 @@ impl Route {
             config
                 .optional_profiles
                 .push(vivid_protocol::registry::OVERLAY_EDITOR.into());
+        }
+        if file_drops {
+            config
+                .optional_profiles
+                .push(vivid_protocol::registry::FILE_DROP.into());
         }
         config.optional_profiles.sort();
         config.optional_profiles.dedup();
@@ -242,6 +250,7 @@ impl BridgeCancel {
 /// Every object allocated here belongs exclusively to the outer session. Inner IDs are lookup
 /// keys only and never become outer Vivid IDs, revisions, generations, epochs, or media IDs.
 pub struct OuterBridge {
+    file_drops: file_drop::RouteState,
     presentation_relay: Option<Arc<vivid_sdk::presenter::OverlayPresentationRoute>>,
     document_route: document::DocumentRoute,
     documents: Arc<Mutex<document::Documents>>,
@@ -385,6 +394,7 @@ impl OuterBridge {
             overlay_input_epochs: HashMap::new(),
             external_input_epochs: None,
             external_input_bound: HashMap::new(),
+            file_drops: file_drop::RouteState::default(),
             document_route: document::DocumentRoute::Disabled,
             documents: Arc::default(),
             document_input: std::collections::VecDeque::new(),
@@ -867,6 +877,7 @@ impl OuterBridge {
             &self.authentication,
             &self.target_profile,
             !matches!(self.document_route, document::DocumentRoute::Disabled),
+            self.file_drops.enabled,
         )?;
         let display = display_from_target(&session, self.display)?;
         if let Some(actions) = &mut self.action_relay {
@@ -874,6 +885,7 @@ impl OuterBridge {
             self.cancellation.install_actions(actions);
         }
         self.cancellation.install(&session)?;
+        self.file_drops.retire_session();
         let replaced = std::mem::replace(&mut self.session, session);
         // Drop cancels the retired SDK transport without waiting for GOODBYE.
         drop(replaced);
@@ -1018,11 +1030,13 @@ impl OuterBridge {
                     self.terminal_error = Some(diagnostic.clone());
                     return Err(io::Error::new(io::ErrorKind::BrokenPipe, diagnostic));
                 }
+                SessionEvent::FileDropOffered(offer) => self.receive_file_offer(offer),
+                SessionEvent::FileDropCancelled(cancel) => {
+                    self.file_drops.cancel_tuple(cancel.binding);
+                }
                 SessionEvent::AnchorReady { .. }
                 | SessionEvent::AnchorGone { .. }
                 | SessionEvent::ContextChanged { .. }
-                | SessionEvent::FileDropOffered(_)
-                | SessionEvent::FileDropCancelled(_)
                 | SessionEvent::Other { .. } => {}
             }
         }

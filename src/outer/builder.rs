@@ -17,6 +17,7 @@ use super::{OuterBridge, Route};
 /// [`connection_factory`](Self::connection_factory), never both. The outer target profile defaults
 /// to `terminal-surface-v1`.
 pub struct OuterBridgeBuilder {
+    file_drops: bool,
     authentication: Secret32,
     display: DisplayMetrics,
     control: Option<String>,
@@ -37,6 +38,7 @@ impl OuterBridge {
     #[must_use]
     pub fn builder(authentication: Secret32, display: DisplayMetrics) -> OuterBridgeBuilder {
         OuterBridgeBuilder {
+            file_drops: false,
             authentication,
             display,
             control: None,
@@ -107,6 +109,13 @@ impl OuterBridgeBuilder {
     ) -> Self {
         self.documents = super::document::DocumentRoute::Local(Arc::downgrade(inner));
         self.presentations = Some(Arc::downgrade(inner));
+        self
+    }
+
+    /// Enables file-copy negotiation for a native route with an independent receiving presenter.
+    #[must_use]
+    pub fn external_file_drops(mut self) -> Self {
+        self.file_drops = true;
         self
     }
 
@@ -213,9 +222,11 @@ impl OuterBridgeBuilder {
             &self.authentication,
             &self.target_profile,
             !matches!(self.documents, super::document::DocumentRoute::Disabled),
+            self.file_drops,
         )?;
         let mut bridge =
             OuterBridge::from_session(session, self.authentication, route, self.display)?;
+        bridge.file_drops.enabled = self.file_drops;
         bridge.document_route = self.documents;
         if let Some(inner) = self.actions {
             if !bridge
@@ -281,6 +292,7 @@ impl std::fmt::Debug for OuterBridgeBuilder {
             .field("realtime", &self.realtime)
             .field("bulk", &self.bulk)
             .field("factory", &self.factory.is_some())
+            .field("file_drops", &self.file_drops)
             .field("target_profile", &self.target_profile)
             .field(
                 "documents",
