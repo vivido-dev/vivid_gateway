@@ -50,6 +50,43 @@ cargo test --all-targets
 cargo clippy --all-targets -- -D warnings
 ```
 
+## Document route and outer TCP recovery qualification
+
+On 2026-11-27 the macOS arm64 socket suite exercised both authenticated sessions on gateway
+`38a325be` with SDK `5420d0b7`. Each producer requested the text, retained-layout, typography and editor
+profiles. The table records what both hops accepted and where a real focus request ran. Actions
+use the terminal overlay profile and an explicitly installed forwarding route.
+
+| Physical host | Document route | Window-action route | Text and layout | Typography | Editor | Focus request |
+| --- | --- | --- | --- | --- | --- | --- |
+| Generic presenter | On | On | Yes | No | No | Forwarded |
+| Native font host | On | On | Yes | Yes | No | Forwarded |
+| Native vector host | On | On | Yes | Yes | Yes | Forwarded |
+| Native vector host | Off | On | Yes | Yes | No | Forwarded |
+| Native vector host | On | Off | Yes | Yes | Yes | Local |
+
+Two inner producers reused the same local context, surface and track IDs. In a 600-round run
+they returned 900 original presentation receipts in per-owner revision order and delivered 600
+Unicode edits to their current editors. Frame fragments from both owners overlapped. The peak
+sum of declared body sizes for simultaneously admitted incomplete media records was 15,930 bytes.
+This measures the gateway's media assembly reservations only.
+
+At round 300 the fixture withheld both original receipts, closed the actual outer TCP sockets,
+observed terminal loss and explicitly replaced the physical session once. Presenting a frame
+prepared on the retired writer left both receipts pending. An edit already drained on that writer
+was refused. Only a fresh display settled the receipts. Focus then moved to the peer and the
+first producer closed. The peer retained its source identity and completed the next 300 revisions.
+The test uses the native host display API and synthetic input. The separate
+`native_gpu_replays_retained_scenes_after_outer_tcp_loss` test also passed on this host,
+with offscreen readback across three root replacements. Physical device removal and
+packet-loss recovery require separate evidence. [Socket fixtures](tests/overlay_smoke/document_qualification.rs)
+
+Run the focused qualification from this crate:
+
+```sh
+cargo test --test overlay_smoke --features native-vector-testing document::qualification -- --nocapture
+```
+
 ## Playback position feedback
 
 The outer bridge has one bounded background TRACK_STATUS observer with one outstanding query,

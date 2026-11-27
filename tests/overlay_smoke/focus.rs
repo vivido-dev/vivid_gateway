@@ -47,7 +47,11 @@ pub(super) fn request(inner: &VirtualVivid) -> io::Result<OverlayHostRequest> {
         std::thread::sleep(Duration::from_millis(1));
     }
 }
-fn focus(inner: &VirtualVivid, relay: &mut OuterBridge, window: &OverlayWindow) -> io::Result<()> {
+pub(super) fn focus(
+    inner: &VirtualVivid,
+    relay: &mut OuterBridge,
+    window: &OverlayWindow,
+) -> io::Result<()> {
     std::thread::scope(|scope| {
         let job = scope.spawn(|| window.request_focus());
         let request = request(inner)?;

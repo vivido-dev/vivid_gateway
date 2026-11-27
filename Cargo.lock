@@ -1930,6 +1930,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "vivid_local_control"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
 name = "vivid_protocol"
 version = "1.5.13"
 dependencies = [
@@ -1958,6 +1966,7 @@ dependencies = [
  "unicode-segmentation",
  "vello",
  "vivid_audio_output",
+ "vivid_local_control",
  "vivid_protocol",
  "vivid_vello_backend",
  "wgpu",

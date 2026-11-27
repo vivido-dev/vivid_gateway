@@ -12,6 +12,9 @@ use vivid_sdk::presenter::{
     VectorTextTarget,
 };
 
+#[path = "document_qualification.rs"]
+mod qualification;
+
 fn context(editor: u64, revision: u64) -> Context {
     Context {
         editor,
