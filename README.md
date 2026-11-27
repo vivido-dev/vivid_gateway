@@ -411,8 +411,15 @@ nodes and sources survive owner loss, with a real peer `UPDATE_NODE` and exact
 native window pixels. The frozen pre-fix mux still fails the identical assertion.
 This is finite synthetic input/Metal coverage; real AppKit mux windows, physical
 input/devices, document and broader recovery/load remain open. Mux
-pane lease creation returns `UNSUPPORTED_PROFILE` (3), so actual mux leased source
-resume remains an adoption gap.
+pane lease creation returned `UNSUPPORTED_PROFILE` (3) at that checkpoint.
+
+The updated vvmux pane presenter accepts root-issued source leases under the existing Vivid 1.5
+control contract. A later macOS Metal qualification exercised two independent issuers reusing the
+same context, lease, surface, track and node IDs. One child resumed after a graceful foreground
+reattachment, then was revoked with a pending action before an abrupt foreground replacement.
+The other child kept its original session and channel and repainted. Lease authentication and
+resource reservations stay in the hidden server. Existing deployments need the updated hidden
+server and a VVMX 28-compatible client.
 Actual mux input-lane evidence[^historical-15].
 Retained-scene qualification now also covers three focus changes and canonical
 lane replacement directly and through the actual mux without producer repaint.
