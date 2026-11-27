@@ -8,16 +8,16 @@ use std::time::{Duration, Instant};
 
 use vivid_gateway::{ExternalFileDropEvent, OuterBridge};
 use vivid_protocol::auth::Secret32;
-use vivid_protocol::file_drop::{FileDropDestination, FileResultCode};
-use vivid_protocol::registry::{FILE_DROP, FILE_DROP_PATH};
-use vivid_protocol::revision::SurfaceGeneration;
+use vivid_protocol::file_drop::{AcceptFileDrop, FileDropDestination, FileResultCode};
+use vivid_protocol::registry::{FILE_DROP, FILE_DROP_PATH, FILE_DROP_WITHDRAW};
+use vivid_protocol::revision::{FileDropEpoch, FileTransferGeneration, SurfaceGeneration};
 use vivid_sdk::presenter::{
     BridgeSourceDescriptor, BridgeSurface, BridgeSurfaceKey, DisplayMetrics, MediaConfig,
     VirtualVivid,
 };
 use vivid_sdk::{
     CoordinateModel, FileDropBindingGuard, ProducerAuthentication, ProducerConfig, RequestMetadata,
-    Session, SurfaceDefinition, SurfaceDescriptor, SurfaceRole,
+    Session, SessionEvent, SurfaceDefinition, SurfaceDescriptor, SurfaceRole,
 };
 
 mod common;
@@ -34,6 +34,7 @@ fn receiver(presenter: &VirtualVivid, pane: u64) -> io::Result<Session> {
     config
         .optional_profiles
         .extend([FILE_DROP.into(), FILE_DROP_PATH.into()]);
+    config.optional_profiles.push(FILE_DROP_WITHDRAW.into());
     config.optional_profiles.sort();
     config.optional_profiles.dedup();
     let session = Session::connect(config)?;
@@ -122,6 +123,11 @@ fn captured_owner_survives_focus_and_a_peer_cancel_with_reused_local_ids() -> io
     assert_eq!(binding, *a);
     assert_eq!(bytes, data);
     assert_eq!(suggested_name, "a.bin");
+    bridge.sync_file_drop_bindings(&bindings, None)?;
+    assert!(outer.file_drop_bindings().is_empty());
+    outer
+        .offer_file_drop(&original, "unbound.bin", vec![])
+        .unwrap_err();
     bridge.sync_file_drop_bindings(&bindings, Some(8))?;
     let current = outer.file_drop_bindings().pop().unwrap();
     assert_ne!(current.producer_epoch, original.producer_epoch);
@@ -152,6 +158,70 @@ fn captured_owner_survives_focus_and_a_peer_cancel_with_reused_local_ids() -> io
     assert_eq!(
         outer.file_drop_result(&offer_a)?,
         Some((FileResultCode::Committed, "a.bin".into()))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_withdrawn_inner_grant_reports_its_own_terminal_outcome() -> io::Result<()> {
+    let inner = VirtualVivid::start(TcpPresenterListener::bind()?, MediaConfig::default())?;
+    let outer = VirtualVivid::start(TcpPresenterListener::bind()?, MediaConfig::default())?;
+    inner.enable_file_drop_relay(true);
+    outer.enable_file_drop_relay(true);
+    let receiver = receiver(&inner, 7)?;
+    let mut bridge = physical_bridge(&outer)?;
+    bridge.sync_file_drop_bindings(&inner.file_drop_bindings(), Some(7))?;
+    let physical = outer.file_drop_bindings().pop().unwrap();
+    let outer_offer = outer.offer_file_drop(&physical, "retained.bin", vec![7])?;
+    let ExternalFileDropEvent::Offer {
+        id,
+        binding,
+        suggested_name,
+        bytes,
+    } = event(&mut bridge)?
+    else {
+        panic!("expected a physical file");
+    };
+    let inner_offer = inner.offer_file_drop(&binding, &suggested_name, bytes)?;
+    let offer = until(|| {
+        Ok(match receiver.wait_event(Duration::from_millis(50))? {
+            Some(SessionEvent::FileDropOffered(offer)) => Some(offer),
+            _ => None,
+        })
+    })?;
+    let meta = RequestMetadata::default();
+    receiver.accept_file_drop(
+        AcceptFileDrop {
+            binding: offer.binding,
+            transfer_id: 9,
+            transfer_generation: FileTransferGeneration::ONE,
+            maximum_record_body: 1024,
+            initial_maximum_body_bytes: 0,
+            initial_maximum_records: 0,
+        },
+        &meta,
+    )?;
+    let mut request = vivid_sdk::disabled_file_drop_binding(
+        FileDropEpoch::new(2),
+        binding.context,
+        0,
+        SurfaceGeneration::ZERO,
+    );
+    receiver.withdraw_file_drop_binding(&request, &meta)?;
+    let remaining = inner.file_drop_bindings();
+    assert!(remaining.is_empty());
+    bridge.sync_file_drop_bindings(&remaining, Some(7))?;
+    assert!(outer.file_drop_bindings().is_empty());
+    assert!(bridge.take_file_drop_events().is_empty());
+    assert_eq!(inner.file_drop_result(&inner_offer)?, None);
+    request.producer_epoch = request.producer_epoch.advance()?;
+    receiver.set_file_drop_binding(&request, &meta)?;
+    let (code, name) = until(|| inner.file_drop_result(&inner_offer))?;
+    assert_eq!(code, FileResultCode::Cancelled);
+    bridge.finish_file_drop(id, code, name)?;
+    assert_eq!(
+        until(|| outer.file_drop_result(&outer_offer))?,
+        (code, String::new())
     );
     Ok(())
 }

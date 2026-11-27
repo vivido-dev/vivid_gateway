@@ -120,7 +120,9 @@ A native split-process route opts in with `OuterBridgeBuilder::external_file_dro
 `OuterBridge::file_drop_capable` before enabling the original presenter's file service. Pass live
 original grants and the focused pane to `sync_file_drop_bindings`. A pane-wide binding follows
 focus and a projected surface uses its independently allocated physical identity. An ambiguous
-destination receives no grant. Both hops negotiate `file-drop-v1` and omit `file-drop-path-v1`.
+destination receives no grant. The physical hop requires both `file-drop-v1` and
+`file-drop-withdraw-v1` to enable this route. An ordinary inner receiver can use the base
+profile alone. Both hops omit `file-drop-path-v1`.
 
 Poll `take_file_drop_events` while servicing session events. On `Started`, reserve the exact
 original grant. On `Offer`, send the verified bytes to that receiver. On `Cancel`, retire its
@@ -130,9 +132,9 @@ The receiver on each hop controls its own credit. Physical bulk interruption res
 the same transfer, and a lost terminal result can replay the finish at full length without
 offering the bytes to the original receiver twice.
 
-Moving between two bound panes keeps an accepted transfer on its original destination. Moving
-to an entirely unbound pane withdraws the physical grant so the host can restore its normal
-filename-paste behavior. Vivido currently cancels a transfer still using that withdrawn grant.
+Moving focus keeps an accepted transfer on its original destination. Focusing an unbound
+pane withdraws the physical grant and restores the host's ordinary filename-paste behavior.
+An explicit disable, receiver retirement or foreground detach still revokes its transfers.
 
 ## Document relay
 

@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 use vivid_protocol::file_drop::{
-    self, AcceptFileDrop, AdvanceFileTransfer, CancelFileDrop, FileDropDestination, FileDropGrant,
-    FileDropOffer, FileDropTuple, FileResult, FileResultCode, QueryFileDrop,
+    self, AcceptFileDrop, AdvanceFileTransfer, CancelFileDrop, FileDropBinding,
+    FileDropDestination, FileDropGrant, FileDropOffer, FileDropTuple, FileResult, FileResultCode,
+    QueryFileDrop,
 };
 use vivid_protocol::revision::{FileTransferGeneration, SurfaceGeneration};
 use vivid_sdk::presenter::{BridgeFileDropBinding, BridgeSurfaceKey};
@@ -150,6 +151,7 @@ impl Drop for Worker {
 #[derive(Default)]
 struct Slot {
     guard: FileDropBindingGuard,
+    pending_withdrawal: Option<FileDropBinding>,
     origin: Option<BridgeFileDropBinding>,
 }
 
@@ -207,7 +209,9 @@ impl OuterBridge {
     #[must_use]
     pub fn file_drop_capable(&self) -> bool {
         self.file_drops.enabled
-            && self.session.supports(vivid_protocol::registry::FILE_DROP)
+            && self
+                .session
+                .supports(vivid_protocol::registry::FILE_DROP_WITHDRAW)
             && !self
                 .session
                 .supports(vivid_protocol::registry::FILE_DROP_PATH)
@@ -240,7 +244,7 @@ impl OuterBridge {
             .retain(|key, _| key.1 == 0 || physical.contains_key(key));
         for worker in self.file_drops.workers.values_mut() {
             let tuple = worker.outer;
-            if !bindings.contains(&worker.origin)
+            if (!worker.handed_off && !bindings.contains(&worker.origin))
                 || (tuple.surface_id != 0
                     && physical.get(&(tuple.context_id, tuple.surface_id))
                         != Some(&tuple.surface_generation))
@@ -276,11 +280,15 @@ impl OuterBridge {
         let receiver = self.session.file_drop_receiver();
         for (key, slot) in &mut self.file_drops.slots {
             if slot.origin.is_some() && desired.get(key).is_none_or(Option::is_none) {
+                slot.pending_withdrawal = Some(slot.guard.withdraw()?);
                 slot.origin = None;
-                let disable = slot.guard.disable()?;
+            }
+            // A lost reply can be retried with the same operation and epoch.
+            if let Some(request) = &slot.pending_withdrawal {
                 let grant =
-                    receiver.set_file_drop_binding(&disable, &RequestMetadata::default())?;
+                    receiver.withdraw_file_drop_binding(request, &RequestMetadata::default())?;
                 slot.guard.handle_bound(grant)?;
+                slot.pending_withdrawal = None;
             }
         }
         for ((context, surface), entry) in desired {

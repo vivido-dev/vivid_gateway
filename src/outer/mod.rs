@@ -139,9 +139,10 @@ impl Route {
                 .push(vivid_protocol::registry::OVERLAY_EDITOR.into());
         }
         if file_drops {
-            config
-                .optional_profiles
-                .push(vivid_protocol::registry::FILE_DROP.into());
+            config.optional_profiles.extend([
+                vivid_protocol::registry::FILE_DROP.into(),
+                vivid_protocol::registry::FILE_DROP_WITHDRAW.into(),
+            ]);
         }
         config.optional_profiles.sort();
         config.optional_profiles.dedup();
