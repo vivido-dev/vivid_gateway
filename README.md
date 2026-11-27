@@ -151,7 +151,7 @@ The setter rejects invalid reductions without eviction; ordinary updates and
 close preserve the current owner lifecycle. Media-source budgets are separate.
 The local compositor route installs this guard and qualifies 32 texture windows
 from eight owners through reconnect and scoped cleanup.
-[Native capacity evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-window-capacity-macos.json).
+Native capacity evidence[^historical-1].
 
 The local runtime separately qualifies 64 mixed sources (32 vector windows and
 32 raw raster tracks) through two outer reconnects and exact-owner cleanup.
@@ -160,7 +160,7 @@ control/input/replacement headroom. Its media loops wait on a full event queue
 without holding the presenter lock or losing the source; clean goodbye explicitly
 retires retained image/raster sockets. The route still consumes bounded events
 and original-generation completions, and GPU readback grants no presentation.
-[Mixed-capacity evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-mixed-capacity-macos.json).
+Mixed-capacity evidence[^historical-2].
 
 Native geometry acceptance also covers full 1024×1024 source canvases, odd target
 strides, explicit 1.25/2× host rendering and exact original logical pointer reports
@@ -170,15 +170,15 @@ compositor also forwards GUI scale atomically with logical extent; its direct/re
 GUI checks pass simulated scale events at 2, 1.25, 1 and 2, fresh admission, logical
 pointer/candidate coordinates, Unicode and stale callback rejection. Physical
 monitor/DPI transitions and scanout remain unrun.
-[GUI scale evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-gui-scale-macos.json).
+GUI scale evidence[^historical-3].
 The local compositor's eight-worker saturated-offer check also passes at GUI scale
 2, with exact 130×570 logical and 260×1140 physical canvases before and after
 recovery/replacement. Exact input, Unicode, ninth-worker refusal and retirement
 remain correct; sampled source rates stay near the declared 60 records/s per
 owner with four receipts. This does not qualify aggregate 64-source saturation,
 larger concurrent canvases or GPU/display peak rates.
-[Eight-owner scale evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-capacity-hidpi-macos.json).
-[Geometry evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-geometry-macos.json).
+Eight-owner scale evidence[^historical-4].
+Geometry evidence[^historical-5].
 
 The extended geometry check now passes thirteen cases per direct/relay mode up to
 8192×8192 at scale 8, including downscaling and padded 8191-pixel rows. Four root
@@ -189,7 +189,7 @@ into the original full target. Oversized GPU requests change no work or failure
 state. The maximum-size GPU regression preserves same-ID peer pixels and receipts
 after owner close. Physical monitor/device, dense-scene and other-platform gates
 remain open.
-[Large-target evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-large-target-macos.json).
+Large-target evidence[^historical-6].
 
 The retained-image follow-up also passes three outer replacements at the maximum
 target bound, including displayed/unshown released assets and a live asset. Nine
@@ -198,7 +198,7 @@ channel value and preserve same-ID owner isolation and presentation fences. It
 exposed and corrected the SDK's double unpremultiplication of Vello 0.11 output;
 registered textures and readback now consistently use straight alpha. Physical
 display/device checks and broader workloads remain separate gates.
-[Tiled asset evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-tiled-assets-macos.json).
+Tiled asset evidence[^historical-7].
 
 The full 64-source mixed fixture also passes at the 8192-square target bound:
 32 vector/bitmap windows and 32 raw-raster tracks from sixteen independent owners.
@@ -207,7 +207,7 @@ Closing one owner of each kind leaves 56 sources and 28 pending vector receipts
 intact; retired frames cannot regain presentation authority. Source 65 is refused
 nonfatally. This qualifies two bounded update waves and four-tile composition;
 sustained aggregate saturation and denser content remain separate gates.
-[Maximum mixed-target evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-mixed-tiled-macos.json).
+Maximum mixed-target evidence[^historical-8].
 
 The local native relay also passes mixed straight/premultiplied raster tracks at
 1× and 8×. The SDK now retains the configured alpha mode through native preparation
@@ -217,7 +217,7 @@ state, peer receipts and source identities. SDK ingress rejects malformed
 premultiplied full/delta pixels before retained-canvas mutation; raw and compressed
 cases leave an unrelated same-ID peer usable. These are bounded local/native
 checks; physical devices, dense workloads and sustained saturation remain gates.
-[Raster alpha evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-raster-alpha-macos.json).
+Raster alpha evidence[^historical-9].
 
 The local native relay also passes overlapping retained glyph/bitmap windows over
 a premultiplied raster at the 8192-square bound. Six complete RGBA readbacks match
@@ -237,7 +237,7 @@ regression covers same-ID owners, raise/lower, hidden windows, five outer
 replacements and an unrelated physical peer. Five fresh native processes pass
 thirty complete RGBA comparisons across ten root replacements after the fix.
 
-[Overlapping composition evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-composition-macos.json).
+Overlapping composition evidence[^historical-10].
 
 Continue servicing projection/media changes, pending activation and bounded host
 requests as usual. Keep unscheduled requests until `can_service_overlay_host_request`
@@ -307,7 +307,7 @@ still names the exact current displayed scene. Old scene receipts and callbacks
 from a focus round trip fail, fresh callbacks deliver once, and same-ID peers keep
 their physical identity and receive no document edits. Revision history stores at
 most 64 target/identity mappings per window, without retaining historical excerpts.
-The [local macOS Unicode follow-up](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-unicode-macos.json)
+The [local macOS Unicode follow-up](https://github.com/wensheng/vivido-private/blob/5aae0c70aa1682dcc2162e6d7842dd198adbd946/vivid_compositor/docs/performance/2026-11-12-sdk-vector-unicode-macos.json)
 records overlapping full typed-relay Metal checks and separate isolated fixtures.
 
 This suite does not submit GPU work or drive a platform IME. The compositor's
@@ -324,9 +324,9 @@ a peer pointer-focus workaround. Frontends must explicitly bind that contract.
 The local compositor now offers it with `vector-gateway`; production mux adoption
 and broader frontend lease-recovery policies remain incomplete. Physical input
 sources/candidate menus, other platforms/devices and static Metal builds remain
-unrun. The [native core evidence](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-relay-macos.json)
-and [combined GUI evidence](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-gateway-gui-macos.json)
-record the initial boundaries; the [focus follow-up](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-focus-macos.json)
+unrun. The [native core evidence](https://github.com/wensheng/vivido-private/blob/43a160d7854d3ceb126cd3c24a2d8edd651998a9/vivid_compositor/docs/performance/2026-11-12-sdk-vector-relay-macos.json)
+and [combined GUI evidence](https://github.com/wensheng/vivido-private/blob/38f4bca54075de86f979302553142ae05b812149/vivid_compositor/docs/performance/2026-11-12-sdk-vector-gateway-gui-macos.json)
+record the initial boundaries; the [focus follow-up](https://github.com/wensheng/vivido-private/blob/4797d8a4d79c59752f00db677baf09af5abce8d4/vivid_compositor/docs/performance/2026-11-12-sdk-vector-focus-macos.json)
 records the subsequent focus coverage. Production synchronized-media negotiation is unchanged.
 
 Typed document routes now automatically bind original scene presentation. Build the
@@ -348,7 +348,7 @@ permanently oversized scenes still return `Discard`; receipt limits are unchange
 Native 64-source streaming now covers three-minute 1×/8× runs, four total outer
 replacements, unchanged original source keys, concurrent control queries and exact
 final original presentation state without resubmitting the tail.
-[Mixed streaming evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-mixed-stream-macos.json).
+Mixed streaming evidence[^historical-11].
 
 An integration that retains original receipts in another process can use
 `media_chunk_with_presentation(chunk, correlation)` and drain
@@ -378,8 +378,8 @@ that preserves owner isolation while allowing a reserved partial record to finis
 The actual mux's unchanged headless Metal receipt test now passes; the gateway
 socket tests themselves make no GPU, AppKit or physical-device claim. Typed
 native action/document mux routing and broader device/recovery gates remain open.
-[Actual mux outcome evidence](../vivid_compositor/docs/performance/2026-11-15-sdk-vector-mux-original-outcomes-macos.json).
-[External outcome API evidence](../vivid_compositor/docs/performance/2026-11-15-sdk-vector-external-outcomes-macos.json).
+Actual mux outcome evidence[^historical-12].
+External outcome API evidence[^historical-13].
 
 Actual mux qualification now also replaces its foreground client after graceful
 detach and after abrupt fixture-client loss. Original receipts stay pending
@@ -390,7 +390,7 @@ moves before and after the other owner closes. This is two finite headless Metal
 cases using the external report API, with no new gateway runtime change. Ordinary
 At that checkpoint, AppKit mux windows, lease/input-lane recovery, document adoption,
 sustained or arbitrary recovery/load and physical/platform/device gates remain open.
-[Actual mux replacement evidence](../vivid_compositor/docs/performance/2026-11-15-sdk-vector-mux-replacement-macos.json).
+Actual mux replacement evidence[^historical-14].
 
 For split-process input, configure `set_external_overlay_input_epochs` before
 reconciling each corresponding projection and drain
@@ -413,7 +413,7 @@ This is finite synthetic input/Metal coverage; real AppKit mux windows, physical
 input/devices, document and broader recovery/load remain open. Mux
 pane lease creation returns `UNSUPPORTED_PROFILE` (3), so actual mux leased source
 resume remains an adoption gap.
-[Actual mux input-lane evidence](../vivid_compositor/docs/performance/2026-11-15-sdk-vector-mux-input-lane-macos.json).
+Actual mux input-lane evidence[^historical-15].
 Retained-scene qualification now also covers three focus changes and canonical
 lane replacement directly and through the actual mux without producer repaint.
 Original revision-one scenes/outcomes and channels remain unchanged while old
@@ -424,7 +424,7 @@ commits a real generic `UPDATE_NODE` and native window move after owner loss.
 No production gateway behavior changes in this follow-up. Ordinary AppKit mux,
 documents, leased resume, broader load/recovery and physical/platform
 device acceptance remain open.
-[Retained mux focus evidence](../vivid_compositor/docs/performance/2026-11-15-sdk-vector-mux-static-focus-macos.json).
+Retained mux focus evidence[^historical-16].
 
 Split-process integrations can now call `start_external_overlay_action` after
 configuring external input epochs. Copy the original SDK request's
@@ -458,7 +458,7 @@ handoff is in-process in these tests; actual mux claim/reply integration and
 native external-action acceptance were still open at that API checkpoint.
 No new native Metal, AppKit, physical/platform/device claim is made by this API
 checkpoint. Existing local/native and actual-mux regressions pass independently.
-[External action API evidence](../vivid_compositor/docs/performance/2026-11-15-sdk-vector-external-actions-macos.json).
+External action API evidence[^historical-17].
 
 The actual macOS mux now forwards producer-requested Focus, Raise, Lower,
 Center and Close through VVMX 26. The hidden server installs the SDK action route
@@ -504,7 +504,7 @@ mux windows, physical focus/IME/secure input/accessibility/scanout, display-scal
 and device transitions, other platforms/GPUs/devices and broader sustained/fault
 matrices remain open. Restart both mux server and client for private VVMX 26;
 Vivid 1.5 wire/profile/registry and dependencies are unchanged.
-[Mux window-action evidence](../vivid_compositor/docs/performance/2026-11-15-sdk-vector-mux-window-actions-macos.json).
+Mux window-action evidence[^historical-18].
 
 A queued window action now also passes actual-mux foreground replacement.
 Only the fixture-owned client is stopped with SIGSTOP. Public server diagnostics
@@ -518,7 +518,7 @@ The six mux probes and three-route Metal winding regression pass. This qualifies
 that queued, unclaimed abrupt-loss case only. Already-claimed RPCs during
 replacement, mixed saturation and ordinary AppKit/physical/platform/device gates
 remain explicit. No additional feature work is included in this qualification.
-[Queued action replacement evidence](../vivid_compositor/docs/performance/2026-11-15-sdk-vector-mux-pending-action-macos.json).
+Queued action replacement evidence[^historical-19].
 
 
 
@@ -534,7 +534,7 @@ advance before cleanup and role recreation with an identical numeric submission;
 those two models do not claim duplicate wire acceptance. Display admission is
 synthetic. The post-change AppKit check still needs an unlocked session, and
 physical input/device and other-platform gates remain unrun.
-[Blocked capture replacement evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-pressure-resume-macos.json).
+Blocked capture replacement evidence[^historical-20].
 
 A dedicated authenticated channel-only follow-up now fills the owner's four
 receipt slots with distinct window scenes, witnesses a fifth capture waiting,
@@ -548,7 +548,7 @@ three unchanged auxiliary scenes reach `Presented`. Native Metal checks five
 image before and after recovery. Both presenter worker counts reach zero on
 teardown. This is native socket/GPU qualification with synthetic display admission;
 AppKit, physical device and other-platform gates remain separate.
-[Channel-only pressure evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-channel-pressure-macos.json).
+Channel-only pressure evidence[^historical-21].
 
 The first overlay lane can now open after an already-authenticated gateway's target
 has changed. Previously, pre-lane viewport updates remained queued and lane opening
@@ -563,7 +563,7 @@ image admission delivers exact original pointer press/release reports without
 reaching the peer. Original source/window/root identities stay unchanged, and
 retired pixels remain immutable. Display admission is synthetic; physical window
 and device gates remain separate.
-[Late first-lane evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-late-lane-macos.json).
+Late first-lane evidence[^historical-22].
 
 The pressure fixture now services every current composition while replacement
 media primes. Its former all-five-drawings gate could withhold ready windows'
@@ -579,7 +579,7 @@ the project CPU gates. No deadline or resource limit increased, and production
 runtime code is unchanged. The original timeout and isolated retained-image
 assertion failures remain in the evidence; the exact original timing was not
 reproduced by the diagnostic series. Physical/platform gates remain separate.
-[Pressure progress evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-pressure-progress-macos.json).
+Pressure progress evidence[^historical-23].
 
 Accepted unresolved scenes and unsent outcomes now share a 256-receipt budget per
 owner. Credits remain charged after records enter the socket writer and retire
@@ -590,7 +590,7 @@ key/button order and same-ID peer authority stay independent. Authenticated sock
 and native Metal regressions cover fail-closed overflow, reserved receipts and
 peer pixels. The native path retires the affected window while its same-ID peer
 keeps its placement and continues displaying. Physical display and post-change ordinary/AppKit acceptance remain
-separate gates. See the [bounded backlog evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-backlog-macos.json).
+separate gates. See the bounded backlog evidence[^historical-24].
 
 The developer-only `--vector-relay-curves-check` qualifies a finite curved-path
 workload at 8192-square output: 315 commands per owner, 32 nested clips and 256
@@ -600,7 +600,7 @@ pixel and compiled-hit probes cover winding holes, reflected/sheared clips and
 empty intersections; winding and shear-sign negative controls fail as intended.
 The references share the compiled scene and independently exercise untiled
 composition. Physical input/display and dynamic GPU arena exhaustion remain open.
-See the [curved-path evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-curves-macos.json).
+See the curved-path evidence[^historical-25].
 
 Before checked offscreen rendering, dynamic GPU arena qualification failed. A valid
 accepted 512-fill scene (33,795 encoded bytes) returned a stale 1024-square image
@@ -612,7 +612,7 @@ A direct-Vello diagnostic confirms tile-arena exhaustion; the normal API does no
 surface that allocation failure. Those failures are preserved as pre-fix evidence.
 Source-isolated work admission remains required.
 A separate immediate lease-resume test also failed before a later full-suite pass;
-that failure is retained as pre-fix evidence for the retirement repair below. See the [failed arena qualification](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-arena-failure-macos.json).
+that failure is retained as pre-fix evidence for the retirement repair below. See the failed arena qualification[^historical-26].
 
 The offscreen path now reads Vello's actual GPU allocation status before copying a
 tile or publishing its cache key. Area-sensitive exhaustion subdivides aligned
@@ -643,8 +643,8 @@ and replacement connections usable. Fifty final-source runs pass 150 outer repla
 and four explicit native Metal relay recovery cases pass. This is a test-carrier
 repair that did not alter production transport or resume behavior. Physical GPU
 faults, scanout, monitor transitions, hardware input/IME and other platforms/devices are
-unrun. See the [checked offscreen evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-checked-macos.json).
-See the [outer-shutdown fixture evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-outer-shutdown-macos.json).
+unrun. See the checked offscreen evidence[^historical-27].
+See the outer-shutdown fixture evidence[^historical-28].
 
 Immediate resume previously raced the presenter's old control retirement: a
 controlled test holds witnessed EOF before suspension and reproduces the same
@@ -660,7 +660,7 @@ window-adoption runs and thirty witnessed-EOF runs pass; native GPU, direct/rela
 lifecycle and real AppKit checks also pass. No wire, lease state machine, key derivation,
 producer retry budget or connection limit change is made. Physical network faults
 and other native platforms/devices remain separate gates.
-See the [resume-retirement evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-resume-retirement-macos.json).
+See the resume-retirement evidence[^historical-29].
 
 Checked offscreen output now uses a private pinned Vello 0.11.0 backend with
 cancellation-safe map callbacks and typed coarse mapped-range errors. It shares
@@ -676,8 +676,8 @@ raw consumer still needs immutable completed texture exports, bounded work and
 receipts tied to the image actually rendered, without blocking terminal/peer
 progress or destroying their shared device. The adopted checked backend does not
 complete that migration, qualify physical GPU faults, or claim package publication.
-See the [original cancellation evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-shared-cancellation-macos.json)
-and [adopted backend evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-backend-macos.json).
+See the original cancellation evidence[^historical-30]
+and adopted backend evidence[^historical-31].
 
 
 `DeliveryOutcome::superseded` identifies an intentionally coalesced delivery: release
@@ -698,8 +698,8 @@ broader frontend recovery, production mux adoption, peak
 load, physical input and other platforms/devices remain explicit gates. The ordinary GUI sample builds,
 and the unlocked macOS sample passes ordinary startup, exact-owner focus and
 close-policy cleanup through local control. Native screenshot inspection passes
-in the [window-capture evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-window-macos.json). See the
-[local qualification evidence](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-local-macos.json).
+in the window-capture evidence[^historical-32]. See the
+[local qualification evidence](https://github.com/wensheng/vivido-private/blob/dfc601d3713f4a484e3034d4da3d8bad203be0f6/vivid_compositor/docs/performance/2026-11-12-sdk-vector-local-macos.json).
 
 ## Producer window-action forwarding
 
@@ -760,7 +760,7 @@ removal, route drop, cancellation and session replacement. The compositor's opt-
 macOS headless Metal check also verifies focus-driven keyboard and native editor
 delivery without a pointer gesture. A separate macOS Metal action check verifies
 raise/lower pixels, pane-relative center, group close and an unchanged same-ID peer.
-See the [window-action evidence](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-actions-macos.json).
+See the [window-action evidence](https://github.com/wensheng/vivido-private/blob/44fc8b73002f401c0e366d92a0ee1c492447a2ba/vivid_compositor/docs/performance/2026-11-12-sdk-vector-actions-macos.json).
 Production transport adoption, load/recovery and physical platform/device
 acceptance remain separate gates.
 
@@ -785,7 +785,7 @@ vector tracks and unbound legacy routes keep their existing media contract. The
 bounded developer adapter retains a record even if control advances between its
 readiness check and handoff, rotating blocked sources so peers remain serviceable.
 
-The [local Metal startup evidence](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-first-key-macos.json)
+The [local Metal startup evidence](https://github.com/wensheng/vivido-private/blob/83ac07f80296dec1daa5e1b973b3e633e46c1dfc/vivid_compositor/docs/performance/2026-11-12-sdk-vector-first-key-macos.json)
 records three deterministic two-hop ordering regressions and fresh sequential/paired
 GUI action launches. No physical key is retried or retargeted and the ten-second
 action admission deadline is unchanged. Production integration, sustained load,
@@ -822,7 +822,7 @@ the independent physical revision again. The local deadline bounds original
 admission and acknowledgement, rather than arbitrary external transport writes or
 physical GPU presentation.
 
-The [local macOS pressure evidence](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-pressure-macos.json)
+The [local macOS pressure evidence](https://github.com/wensheng/vivido-private/blob/6575fbe8b435c184d2eae4cc5d80517c53bd0c80/vivid_compositor/docs/performance/2026-11-12-sdk-vector-pressure-macos.json)
 records real loopback checks for eight held actions and a rejected ninth, prompt
 same-session queries, same-ID peer actions, queued expiry after owner cleanup,
 late claimed results, four stalled font callbacks, peer retained-media receipts,
@@ -869,7 +869,7 @@ advances the media channel, and opens a newer input lane. Old lane cleanup canno
 close that replacement, and old channels cannot publish into it. A fresh explicit
 action queries the current physical revision rather than replaying an old request.
 
-The [local macOS recovery evidence](../vivid_compositor/docs/performance/2026-11-12-sdk-vector-resume-macos.json)
+The [local macOS recovery evidence](https://github.com/wensheng/vivido-private/blob/30df91145078e314a1599f5914788fe4cc8b2016/vivid_compositor/docs/performance/2026-11-12-sdk-vector-resume-macos.json)
 records two authenticated hops with the `NativeVectorHost` API, reused owner-local
 IDs, queued/claimed action retirement, stale focus feedback, already-drained input
 rejection, the real one-second receipt deadline, native frame/input invalidation,
@@ -882,7 +882,7 @@ physical input/device behavior and other operating systems remain open gates.
 The compositor's display-loss banner now overlays its retained app, preserving
 the viewport through retry. Eight direct/relay Metal runs admit the first fresh
 key without waiting for editor republication and continue rejecting stale input.
-The [retry and native TCP follow-up](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-retry-tcp-macos.json)
+The [retry and native TCP follow-up](https://github.com/wensheng/vivido-private/blob/31e8158507ade862bd3fa728f81f3934dcf7f64d/vivid_compositor/docs/performance/2026-11-13-sdk-vector-retry-tcp-macos.json)
 also covers native kernel write backpressure: a loopback peer stops reading, real
 socket buffers fill, and a native write remains blocked for at least 100 ms.
 Same-owner control and a same-ID peer keep progressing, the existing 32-record
@@ -907,7 +907,7 @@ lock. A same-ID peer retains its pending outcome, and old prepared frames remain
 invalid. This socket/native-host API regression does not submit GPU work or
 qualify automatic frontend recovery. Bounded Metal streaming is covered below;
 higher-rate/peak workloads remain an explicit gate.
-See the [source retirement follow-up](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-generation-macos.json).
+See the [source retirement follow-up](https://github.com/wensheng/vivido-private/blob/fe5a38346b177e24356b22bca34763d81032df2b/vivid_compositor/docs/performance/2026-11-13-sdk-vector-generation-macos.json).
 
 An explicit GPU variant now renders the source scenes before and after channel
 advance and authenticated lease resume. Red, green and yellow source readbacks
@@ -917,7 +917,7 @@ source presentation revisions at zero; admitting the exact fresh frame advances
 the resumed source to revision 12 and the peer to its original revision 1.
 This uses native offscreen rendering and simulated display admission, without
 adding automatic frontend recovery. See the
-[GPU recovery evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-recovery-gpu-macos.json).
+GPU recovery evidence[^historical-33].
 Run this adapter-dependent check explicitly:
 
 ```sh
@@ -934,7 +934,7 @@ peer keeps its original unshown blue frame and admits it after all replacements.
 Readback alone never advances source presentation. This qualifies explicit
 `replace_session` integration. The subsequent compositor integration below adds
 one bounded automatic policy; packet-loss recovery remains unqualified. See the
-[outer replacement evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-outer-replacement-macos.json).
+outer replacement evidence[^historical-34].
 
 ```sh
 cargo test --test overlay_smoke --features native-gpu-testing native_gpu_replays_retained_scenes_after_outer_tcp_loss -- --ignored --nocapture
@@ -959,7 +959,7 @@ under overlapping project/native GPU work; a control removing only MSS fails
 twice. This changes only the fixture and test-only `socket2` feature selection,
 not production transport or system-wide network settings. IPv4 loopback on this
 Mac is qualified; other network/platform/device gates remain open.
-[Sustained native TCP evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-tcp-backpressure-macos.json).
+Sustained native TCP evidence[^historical-35].
 
 Two bounded multi-submission Metal workloads passed the full key/Unicode/recovery
 and owner-replacement script; another repeat timed out on focus/editor readiness.
@@ -969,15 +969,15 @@ passes 18,433 exact keys and 144 Unicode compositions, GPU retry, source replace
 and stale callbacks. This qualifies the declared four-receipt, 100-ms offered
 batch policy, not peak or higher-rate throughput. The historical timeout remains
 recorded without retrospective sole-cause attribution. See the
-[historical streaming evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-stream-macos.json)
-and the [long soak](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-soak-macos.json).
+[historical streaming evidence](https://github.com/wensheng/vivido-private/blob/fe5a38346b177e24356b22bca34763d81032df2b/vivid_compositor/docs/performance/2026-11-13-sdk-vector-stream-macos.json)
+and the [long soak](https://github.com/wensheng/vivido-private/blob/df09c25e8b3e0eb91fe80160e6f03d5c99a3cfa8/vivid_compositor/docs/performance/2026-11-13-sdk-vector-soak-macos.json).
 
 A further 18.1-minute four-owner run offers batches every 10 ms while preserving
 the SDK helper's 60-record/s declaration and pacing. Rendered checkpoint deltas
 show approximately 60 source scenes/s per owner; 7,681 exact keys and 60 Unicode
 compositions pass through GPU retry and source replacement. This qualifies that
 declared ceiling, not GPU/display FPS or other track rates, canvas sizes and owner
-counts. See the [higher-offer evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-fast-macos.json).
+counts. See the [higher-offer evidence](https://github.com/wensheng/vivido-private/blob/df09c25e8b3e0eb91fe80160e6f03d5c99a3cfa8/vivid_compositor/docs/performance/2026-11-13-sdk-vector-fast-macos.json).
 
 Four further native Metal runs exercise actual producer termination and relay
 connection cancellation after verified logical GPU failure, using bounded
@@ -987,8 +987,8 @@ Unicode input. This controlled connection-loss case does not qualify packet-loss
 blackholes, physical GPU resets, production mux adoption or automatic frontend
 lease recovery by that test. The later compositor static producer checks exercise
 automatic inner lease resume through direct and relayed Metal; broader recovery
-policies remain unqualified. See the [combined-failure evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-combined-macos.json).
-The [automatic source recovery evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-auto-resume-macos.json)
+policies remain unqualified. See the [combined-failure evidence](https://github.com/wensheng/vivido-private/blob/df09c25e8b3e0eb91fe80160e6f03d5c99a3cfa8/vivid_compositor/docs/performance/2026-11-13-sdk-vector-combined-macos.json).
+The automatic source recovery evidence[^historical-36]
 records six local resumes, peer isolation and the ordinary leased-launch sample.
 
 Further direct/relayed lifecycle checks hold a recovered source host-hidden for
@@ -997,7 +997,7 @@ retry, then close a third resumed owner before display admission. The peer stays
 live and old callbacks remain rejected. This qualifies controlled source control
 loss and host visibility callbacks. Actual AppKit visibility is qualified by the
 native-window follow-up; physical GPU faults and packet loss remain unrun.
-See the [hidden recovery evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-hidden-resume-macos.json).
+See the hidden recovery evidence[^historical-37].
 
 The native-window follow-up passes two real AppKit runs with streaming relay
 sources. Hide, minimize and full opaque-window occlusion each revoke image/text
@@ -1007,7 +1007,7 @@ An exact-owner close while minimized retires only that source before peer displa
 the peer retains its process/root through resize and fresh Unicode. Linked state
 and worker retirement pass. Physical input/IME menus, secure input, accessibility,
 monitor/device faults and scanout remain unrun.
-[Native AppKit evidence](../vivid_compositor/docs/performance/2026-11-14-sdk-vector-native-window-macos.json).
+Native AppKit evidence[^historical-38].
 
 The local compositor adapter now automatically replaces failed outer transports
 for retained static sources with fresh root authentication. Unretained audio/video
@@ -1024,7 +1024,7 @@ processes/inner identities, stale callbacks and fresh input. A hidden eleven-sec
 hold plus second loss verifies that authentication alone cannot renew retry
 admission. Sticky cancellation remains terminal; this policy does not retry
 uncertain actions. See the
-[automatic outer recovery evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-outer-auto-macos.json).
+automatic outer recovery evidence[^historical-39].
 
 The subsequent compositor asset fixture runs the same automatic runtime with two
 independent authenticated TCP producer sessions in-process. Reused window/track/
@@ -1033,4 +1033,49 @@ asset/frame/release replay for displayed and still-unshown scenes. Exact native
 readbacks preserve the source colors and blue peer; only fresh host admission
 settles pending outcomes. The ordinary leased sample independently passes on-screen
 capture/focus/close without testing features. See the
-[asset and visible-window evidence](../vivid_compositor/docs/performance/2026-11-13-sdk-vector-assets-macos.json).
+asset and visible-window evidence[^historical-40].
+
+## Historical artifact availability
+
+Only the recorded descriptions were available for the following results on 2026-11-27. The original artifacts were absent from the checkout, reachable project commits and local snapshots inspected.
+
+[^historical-1]: `2026-11-14-sdk-vector-window-capacity-macos.json`
+[^historical-2]: `2026-11-14-sdk-vector-mixed-capacity-macos.json`
+[^historical-3]: `2026-11-14-sdk-vector-gui-scale-macos.json`
+[^historical-4]: `2026-11-14-sdk-vector-capacity-hidpi-macos.json`
+[^historical-5]: `2026-11-14-sdk-vector-geometry-macos.json`
+[^historical-6]: `2026-11-14-sdk-vector-large-target-macos.json`
+[^historical-7]: `2026-11-14-sdk-vector-tiled-assets-macos.json`
+[^historical-8]: `2026-11-14-sdk-vector-mixed-tiled-macos.json`
+[^historical-9]: `2026-11-14-sdk-vector-raster-alpha-macos.json`
+[^historical-10]: `2026-11-14-sdk-vector-composition-macos.json`
+[^historical-11]: `2026-11-14-sdk-vector-mixed-stream-macos.json`
+[^historical-12]: `2026-11-15-sdk-vector-mux-original-outcomes-macos.json`
+[^historical-13]: `2026-11-15-sdk-vector-external-outcomes-macos.json`
+[^historical-14]: `2026-11-15-sdk-vector-mux-replacement-macos.json`
+[^historical-15]: `2026-11-15-sdk-vector-mux-input-lane-macos.json`
+[^historical-16]: `2026-11-15-sdk-vector-mux-static-focus-macos.json`
+[^historical-17]: `2026-11-15-sdk-vector-external-actions-macos.json`
+[^historical-18]: `2026-11-15-sdk-vector-mux-window-actions-macos.json`
+[^historical-19]: `2026-11-15-sdk-vector-mux-pending-action-macos.json`
+[^historical-20]: `2026-11-14-sdk-vector-pressure-resume-macos.json`
+[^historical-21]: `2026-11-14-sdk-vector-channel-pressure-macos.json`
+[^historical-22]: `2026-11-14-sdk-vector-late-lane-macos.json`
+[^historical-23]: `2026-11-14-sdk-vector-pressure-progress-macos.json`
+[^historical-24]: `2026-11-14-sdk-vector-backlog-macos.json`
+[^historical-25]: `2026-11-14-sdk-vector-curves-macos.json`
+[^historical-26]: `2026-11-14-sdk-vector-arena-failure-macos.json`
+[^historical-27]: `2026-11-14-sdk-vector-checked-macos.json`
+[^historical-28]: `2026-11-14-sdk-vector-outer-shutdown-macos.json`
+[^historical-29]: `2026-11-14-sdk-vector-resume-retirement-macos.json`
+[^historical-30]: `2026-11-14-sdk-vector-shared-cancellation-macos.json`
+[^historical-31]: `2026-11-14-sdk-vector-backend-macos.json`
+[^historical-32]: `2026-11-13-sdk-vector-window-macos.json`
+[^historical-33]: `2026-11-13-sdk-vector-recovery-gpu-macos.json`
+[^historical-34]: `2026-11-13-sdk-vector-outer-replacement-macos.json`
+[^historical-35]: `2026-11-14-sdk-vector-tcp-backpressure-macos.json`
+[^historical-36]: `2026-11-13-sdk-vector-auto-resume-macos.json`
+[^historical-37]: `2026-11-13-sdk-vector-hidden-resume-macos.json`
+[^historical-38]: `2026-11-14-sdk-vector-native-window-macos.json`
+[^historical-39]: `2026-11-13-sdk-vector-outer-auto-macos.json`
+[^historical-40]: `2026-11-13-sdk-vector-assets-macos.json`
