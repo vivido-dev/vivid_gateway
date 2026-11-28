@@ -92,7 +92,7 @@ impl Write for Writer {
 pub(super) struct Carrier {
     endpoint: String,
     gate: Arc<Gate>,
-    sockets: Mutex<Vec<TcpStream>>,
+    sockets: Mutex<Vec<(ConnectionKind, TcpStream)>>,
 }
 impl Carrier {
     pub(super) fn new(endpoint: &str) -> Self {
@@ -115,7 +115,7 @@ impl Carrier {
     pub(super) fn disconnect(&self) -> io::Result<()> {
         let sockets = std::mem::take(&mut *self.sockets.lock().unwrap());
         assert!(!sockets.is_empty(), "no current TCP connections to close");
-        for stream in sockets {
+        for (_, stream) in sockets {
             // Completed or cancelled channels remain in this clone list. On
             // macOS their repeated shutdown is NotConnected; keep closing the
             // remaining live sockets, while preserving unexpected failures.
@@ -136,7 +136,7 @@ impl ConnectionFactory for Carrier {
         if self.gate.state.lock().unwrap().cancelled || sockets.len() >= 32 {
             return Err(io::ErrorKind::Interrupted.into());
         }
-        sockets.push(stream.try_clone()?);
+        sockets.push((kind, stream.try_clone()?));
         drop(sockets);
         Connection::from_streams(
             Reader {
@@ -157,7 +157,7 @@ impl ConnectionFactory for Carrier {
         state.cancelled = true;
         self.gate.changed.notify_all();
         drop(state);
-        for stream in self.sockets.lock().unwrap().iter() {
+        for (_, stream) in self.sockets.lock().unwrap().iter() {
             let _ = stream.shutdown(Shutdown::Both);
         }
     }
@@ -177,7 +177,11 @@ fn disconnect_drains_closed_sockets_before_live_sockets_and_preserves_a_peer() -
         Ok((client, server))
     };
     let (closed, _closed_server) = pair()?;
-    first.sockets.lock().unwrap().push(closed.try_clone()?);
+    first
+        .sockets
+        .lock()
+        .unwrap()
+        .push((ConnectionKind::Control, closed.try_clone()?));
     closed.shutdown(Shutdown::Both)?;
     // macOS reports NotConnected for repeated shutdown. The carrier retains
     // clones of channels that may already have completed or been cancelled.
@@ -190,9 +194,17 @@ fn disconnect_drains_closed_sockets_before_live_sockets_and_preserves_a_peer() -
             || repeated.is_err_and(|error| error.kind() == io::ErrorKind::NotConnected)
     );
     let (live, mut live_server) = pair()?;
-    first.sockets.lock().unwrap().push(live.try_clone()?);
+    first
+        .sockets
+        .lock()
+        .unwrap()
+        .push((ConnectionKind::Control, live.try_clone()?));
     let (mut peer, mut peer_server) = pair()?;
-    second.sockets.lock().unwrap().push(peer.try_clone()?);
+    second
+        .sockets
+        .lock()
+        .unwrap()
+        .push((ConnectionKind::Control, peer.try_clone()?));
     first.disconnect()?;
     assert!(first.sockets.lock().unwrap().is_empty());
     assert_eq!(live_server.read(&mut [0])?, 0);
@@ -361,3 +373,7 @@ fn a_blackholed_track_write_leaves_control_live_and_cancels_within_its_owner() -
 
 #[path = "transport_kernel.rs"]
 mod kernel;
+
+#[cfg(target_os = "linux")]
+#[path = "transport_loss.rs"]
+mod loss;

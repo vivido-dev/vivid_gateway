@@ -78,8 +78,25 @@ was refused. Only a fresh display settled the receipts. Focus then moved to the 
 first producer closed. The peer retained its source identity and completed the next 300 revisions.
 The test uses the native host display API and synthetic input. The separate
 `native_gpu_replays_retained_scenes_after_outer_tcp_loss` test also passed on this host,
-with offscreen readback across three root replacements. Physical device removal and
-packet-loss recovery require separate evidence. [Socket fixtures](tests/overlay_smoke/document_qualification.rs)
+with offscreen readback across three root replacements. Physical device removal
+remains open. [Socket fixtures](tests/overlay_smoke/document_qualification.rs)
+
+On Linux, another fixture drops every incoming packet on one established outer
+control socket. It waits for the presenter's TCP retransmission timer to expire
+and checks that a second owner with the same local IDs presents a fresh scene
+while the first owner's request is pending. Restoring delivery completes the
+request on its original session. With loss still active, explicit cancellation
+retires the affected request and the peer presents again.
+[Linux packet-loss fixture](tests/overlay_smoke/transport_loss.rs)
+
+A second fixture routes both owners through a private Linux router. Dropping
+the subject's control and vector-track traffic together holds its old layout
+and scene while the peer's next scene reaches the presenter. Restoring the
+route applies both pending updates on their original session. Cancelling under
+continued loss lets the peer deliver another frame after teardown. The driver
+can add 0, 50, 150 or 400 ms of round-trip delay. Physical WAN and device
+faults remain open. [Routed test](tests/overlay_smoke/transport_routed.rs) ·
+[Linux driver](tests/routed_loss.py)
 
 Run the focused qualification from this crate:
 
@@ -918,9 +935,9 @@ Same-owner control and a same-ID peer keep progressing, the existing 32-record
 media handoff stays bounded, and cancellation retires the writer within two seconds.
 The later fixture below validates live socket capacity and a sustained native
 write independently of its initial buffer request and protocol credit. No writer
-condition variable or fabricated I/O error creates this native stall. Packet-loss
-blackholes and physical/correlated device faults remain unrun; controlled
-connection cancellation with logical GPU loss is covered below.
+condition variable or fabricated I/O error creates this native stall. The Linux
+fixtures above cover control-socket loss and simultaneous routed control and
+vector-track loss. Physical device faults remain open.
 
 Multiple in-flight source revisions now have native socket/host API regressions:
 a forwarded first scene remains displayable and editable after a second is
@@ -962,7 +979,8 @@ resume and channel identities stay unchanged. An independent physical same-ID
 peer keeps its original unshown blue frame and admits it after all replacements.
 Readback alone never advances source presentation. This qualifies explicit
 `replace_session` integration. The subsequent compositor integration below adds
-one bounded automatic policy; packet-loss recovery remains unqualified. See the
+one bounded automatic policy. Recovery from packet loss across an entire
+session remains unqualified. See the
 outer replacement evidence[^historical-34].
 
 ```sh
@@ -1025,7 +1043,7 @@ eleven seconds, repeat recovery with logical GPU loss and explicit hidden render
 retry, then close a third resumed owner before display admission. The peer stays
 live and old callbacks remain rejected. This qualifies controlled source control
 loss and host visibility callbacks. Actual AppKit visibility is qualified by the
-native-window follow-up; physical GPU faults and packet loss remain unrun.
+native-window follow-up. Physical GPU faults combined with packet loss remain open.
 See the hidden recovery evidence[^historical-37].
 
 The native-window follow-up passes two real AppKit runs with streaming relay
