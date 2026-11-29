@@ -178,6 +178,14 @@ fn native_outer_config_pins_lane_fallbacks_to_its_control_presenter() {
     );
     assert_eq!(config.endpoint_realtime.as_deref(), Some(endpoint.as_str()));
     assert_eq!(config.endpoint_bulk.as_deref(), Some(endpoint.as_str()));
+    assert!(
+        config
+            .required_profiles
+            .iter()
+            .chain(&config.optional_profiles)
+            .all(|profile| profile != registry::TERMINAL_INPUT),
+        "a terminating route without a PTY owner must leave terminal input on fallback",
+    );
 }
 
 #[cfg(unix)]

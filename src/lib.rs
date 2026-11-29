@@ -35,6 +35,8 @@
 mod microphone;
 mod outer;
 
+pub mod terminal_input;
+
 #[doc(inline)]
 pub use microphone::MicrophonePacket;
 #[doc(inline)]
