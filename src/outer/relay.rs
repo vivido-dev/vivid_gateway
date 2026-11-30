@@ -15,7 +15,7 @@ use vivid_sdk::presenter::KEYFRAME_REASON_DECODER_ERROR;
 use vivid_sdk::presenter::{
     BridgeKeyframeRequest, BridgeSource, BridgeSourceKey, BridgeSourceKind, BridgeSurfaceKey,
 };
-use vivid_sdk::{ChannelEvent, RequestMetadata, TrackChannel};
+use vivid_sdk::{ChannelEvent, RequestMetadata, Track, TrackChannel};
 
 use super::config::{VECTOR_FRAME_HEADER_BYTES, track_configuration};
 use super::overlay::{OverlayLayouts, OverlayRevisions, RELAYED_REVISIONS};
@@ -28,6 +28,21 @@ use super::{
 // Only this source's bounded writer waits. No channel, layout or revision lock
 // is held; physical outcomes and retirement must remain able to release capacity.
 const PRESENTATION_CAPACITY_RETRY: Duration = Duration::from_millis(5);
+
+fn linked_timed_tracks(first: &BridgeSource, second: &BridgeSource) -> bool {
+    if first.live || second.live || surface_key(first) != surface_key(second) {
+        return false;
+    }
+    match (&first.kind, &second.kind) {
+        (BridgeSourceKind::Video { .. }, BridgeSourceKind::Audio { linked_video, .. }) => {
+            *linked_video == Some(first.key)
+        }
+        (BridgeSourceKind::Audio { linked_video, .. }, BridgeSourceKind::Video { .. }) => {
+            *linked_video == Some(second.key)
+        }
+        _ => false,
+    }
+}
 
 impl OuterBridge {
     /// Identifies one current gateway-local media writer, independent of outer numeric IDs.
@@ -440,12 +455,36 @@ impl OuterBridge {
         values
     }
 
-    pub(super) fn create_outer_track(&mut self, source: &BridgeSource) -> io::Result<()> {
-        if let Some(track) = self.unfinished_tracks.get(&source.key).cloned() {
-            self.session
-                .destroy_track(&track, &RequestMetadata::default())?;
-            self.unfinished_tracks.remove(&source.key);
+    pub(super) fn create_outer_tracks(&mut self, missing: &[&BridgeSource]) -> io::Result<()> {
+        let mut sources = missing.iter().copied().peekable();
+        while let Some(source) = sources.next() {
+            let first = self.prepare_outer_track(source)?;
+            if let Some(peer) = sources.next_if(|peer| linked_timed_tracks(source, peer)) {
+                let second = self.prepare_outer_track(peer)?;
+                // The two opens have independent flow and authenticate separate track
+                // identities. Both CREATE_TRACK replies precede them, including after a reset.
+                let session = &self.session;
+                let (first_channel, second_channel) = thread::scope(|scope| {
+                    let pending = thread::Builder::new()
+                        .name("vivid-linked-track-open".into())
+                        .spawn_scoped(scope, || session.open_track_channel(&first))?;
+                    let second_channel = session.open_track_channel(&second);
+                    let first_channel = pending
+                        .join()
+                        .map_err(|_panic| io::Error::other("linked track open panicked"))?;
+                    Ok::<_, io::Error>((first_channel, second_channel))
+                })?;
+                self.bind_outer_track(source, first, first_channel)?;
+                self.bind_outer_track(peer, second, second_channel)?;
+            } else {
+                let channel = self.session.open_track_channel(&first);
+                self.bind_outer_track(source, first, channel)?;
+            }
         }
+        Ok(())
+    }
+
+    fn prepare_outer_track(&mut self, source: &BridgeSource) -> io::Result<Track> {
         let surface_key = surface_key(source);
         let surface = self
             .surfaces
@@ -453,7 +492,6 @@ impl OuterBridge {
             .ok_or_else(|| invalid_data("outer surface was not created"))?
             .clone();
         let configuration = track_configuration(&self.session, &surface, source)?;
-        let mode = configuration.mode;
         let mut probe = configuration.clone();
         probe.track_id = 0;
         if !self.session.probe_track(&probe)?.supported {
@@ -466,10 +504,21 @@ impl OuterBridge {
             .session
             .create_track(configuration, &RequestMetadata::default())?;
         self.unfinished_tracks.insert(source.key, track.clone());
+        Ok(track)
+    }
+
+    fn bind_outer_track(
+        &mut self,
+        source: &BridgeSource,
+        track: Track,
+        channel: io::Result<TrackChannel>,
+    ) -> io::Result<()> {
+        let surface_key = surface_key(source);
         let mut opened_channel = None;
         let setup = (|| {
-            let channel = Arc::new(self.session.open_track_channel(&track)?);
+            let channel = Arc::new(channel?);
             opened_channel = Some(Arc::clone(&channel));
+            let mode = track.configuration()?.mode;
             self.next_writer_id = self
                 .next_writer_id
                 .checked_add(1)
@@ -503,9 +552,16 @@ impl OuterBridge {
             thread::Builder::new()
                 .name(format!("vivid-outer-media-{}", track.id()))
                 .spawn(move || run_outer_media_writer(writer, &media_receiver, &completions))?;
-            Ok((channel, media_sender, slot_activated, writer_id, retired))
+            Ok((
+                channel,
+                media_sender,
+                slot_activated,
+                writer_id,
+                retired,
+                mode,
+            ))
         })();
-        let (channel, media_sender, slot_activated, writer_id, retired) = match setup {
+        let (channel, media_sender, slot_activated, writer_id, retired, mode) = match setup {
             Ok(value) => value,
             Err(error) => {
                 if let Some(channel) = opened_channel {

@@ -27,17 +27,17 @@ fn playing_source(track: u64, video: bool) -> BridgeSource {
         kind: if video {
             BridgeSourceKind::Video {
                 codec: "h264".into(),
-                packetization: "annexb".into(),
+                packetization: "h264-annexb-au-v1".into(),
                 extradata: Vec::new(),
                 width: 16,
                 height: 16,
                 profile: 0,
                 level: 0,
                 bitrate: 0,
-                color_primaries: 0,
-                transfer: 0,
-                matrix: 0,
-                range: 0,
+                color_primaries: 1,
+                transfer: 1,
+                matrix: 1,
+                range: 1,
                 sar_num: 1,
                 sar_den: 1,
                 max_access_unit_bytes: 256,
@@ -99,6 +99,113 @@ fn clock_and_hold_choices_do_not_depend_on_map_order() {
             Some(5)
         );
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn linked_channel_opens_overlap_on_creation_and_owner_scoped_reset() {
+    use std::sync::Condvar;
+    use vivid_protocol::wire::{Connection, ConnectionKind, Endpoint};
+    use vivid_sdk::ConnectionFactory;
+
+    struct PairedOpens {
+        endpoint: Endpoint,
+        count: Mutex<u32>,
+        changed: Condvar,
+    }
+
+    impl ConnectionFactory for PairedOpens {
+        fn open(&self, kind: ConnectionKind, _: Option<LaneClass>) -> io::Result<Connection> {
+            if kind == ConnectionKind::Track {
+                let mut count = self.count.lock().unwrap();
+                let pair_end = (*count / 2 + 1) * 2;
+                *count += 1;
+                self.changed.notify_all();
+                let (_count, result) = self
+                    .changed
+                    .wait_timeout_while(count, Duration::from_secs(2), |value| *value < pair_end)
+                    .unwrap();
+                if result.timed_out() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "a linked media open waited for its peer to finish",
+                    ));
+                }
+            }
+            Connection::open(&self.endpoint, kind)
+        }
+    }
+
+    let directory = tempfile::tempdir().unwrap();
+    let socket = directory.path().join("linked-opens.sock");
+    let listener = match TestSocketListener::bind(socket.clone()) {
+        Ok(listener) => listener,
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            eprintln!("skipping linked-open test: {error}");
+            return;
+        }
+        Err(error) => panic!("linked-open listener failed: {error}"),
+    };
+    let presenter = vivid_sdk::presenter::VirtualVivid::start_eventless(
+        listener,
+        vivid_sdk::presenter::MediaConfig::default(),
+    )
+    .unwrap();
+    presenter.update_metrics(7, 80, 24, (8, 16));
+    let secret = presenter.issue_pane_capability(7).unwrap();
+    let carrier = Arc::new(PairedOpens {
+        endpoint: Endpoint::unix(socket).unwrap(),
+        count: Mutex::default(),
+        changed: Condvar::new(),
+    });
+    let mut bridge = OuterBridge::builder(
+        Secret32::from_hex(&secret).unwrap(),
+        DisplayMetrics::default(),
+    )
+    .connection_factory(Arc::<PairedOpens>::clone(&carrier))
+    .build()
+    .unwrap();
+    let mut sources = Vec::new();
+    let mut surfaces = Vec::new();
+    for owner in [1, 2] {
+        let mut video = playing_source(1, true);
+        let mut audio = playing_source(2, false);
+        video.key.producer = owner;
+        audio.key.producer = owner;
+        if let BridgeSourceKind::Audio { linked_video, .. } = &mut audio.kind {
+            *linked_video = Some(video.key);
+        }
+        surfaces.push(BridgeSurface {
+            key: surface_key(&video),
+            logical_width: 16,
+            logical_height: 16,
+            capture_policy: 0,
+            descriptor: vivid_sdk::presenter::BridgeSourceDescriptor {
+                role: 1,
+                title: "linked opens".into(),
+                content_revision: 1,
+                semantic_availability: 0,
+                locator: String::new(),
+            },
+            overlay_window: None,
+            overlay_layouts: Vec::new(),
+        });
+        sources.extend([video, audio]);
+    }
+    bridge.rebuild(&surfaces, &sources, &[]).unwrap();
+    let original: Vec<_> = sources
+        .iter()
+        .map(|t| bridge.media_writer_id(t.key).unwrap())
+        .collect();
+    let recreated = bridge
+        .rebuild_resetting(&surfaces, &sources, &[], &HashSet::from([sources[0].key]))
+        .unwrap();
+    assert_eq!(recreated, HashSet::from([sources[0].key, sources[1].key]));
+    for (source, writer) in sources.iter().zip(original) {
+        let current = bridge.media_writer_id(source.key).unwrap();
+        assert_eq!(current == writer, source.key.producer == 2);
+    }
+    assert_eq!(*carrier.count.lock().unwrap(), 6);
 }
 
 #[test]
@@ -1102,6 +1209,12 @@ fn a_paused_seek_positions_the_replacement_outer_track() {
     let Some(mut fixture) = PausedSurfaceFixture::start("paused-seek.sock") else {
         return;
     };
+    assert!(
+        fixture
+            .bridge
+            .session
+            .supports(vivid_protocol::registry::TIMED_MEDIA_PAUSED)
+    );
     let key = fixture.key();
     let surface = fixture.surface.clone();
     let paused = fixture.source.clone();

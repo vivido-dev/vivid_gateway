@@ -816,7 +816,7 @@ impl OuterBridge {
             self.remove_track(key)?;
         }
 
-        let mut recreated = HashSet::new();
+        let mut missing = Vec::new();
         for source in sources {
             let changed = self.tracks.get(&source.key).is_some_and(|track| {
                 track.kind != source.kind
@@ -827,10 +827,11 @@ impl OuterBridge {
                 self.remove_track(source.key)?;
             }
             if !self.tracks.contains_key(&source.key) {
-                self.create_outer_track(source)?;
-                recreated.insert(source.key);
+                missing.push(source);
             }
         }
+        self.create_outer_tracks(&missing)?;
+        let recreated: HashSet<_> = missing.into_iter().map(|source| source.key).collect();
         self.active_sources = sources
             .iter()
             .cloned()

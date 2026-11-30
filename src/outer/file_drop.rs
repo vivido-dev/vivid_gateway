@@ -29,7 +29,7 @@ const FILE_LIMIT: u64 = 1 << 20;
 const WORKERS: usize = 4;
 const RECORD_BODY: u32 = 64 * 1024;
 /// Bounds the life of a stalled authenticated source or awaiting inner result.
-const LIFETIME: Duration = Duration::from_secs(60);
+const LIFETIME: Duration = Duration::from_mins(1);
 
 /// Events for the original split-process presenter. IDs are local to this bridge instance.
 pub enum ExternalFileDropEvent {

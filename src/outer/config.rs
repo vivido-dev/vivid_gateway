@@ -148,6 +148,7 @@ pub(super) fn producer_config(
         registry::AUDIO_GAIN.into(),
         registry::TIMED_MEDIA.into(),
         registry::TIMED_MEDIA_SYNC.into(),
+        registry::TIMED_MEDIA_PAUSED.into(),
     ]);
     config
         .optional_profiles

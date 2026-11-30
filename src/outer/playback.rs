@@ -28,6 +28,8 @@ const PLAYBACK_STATE_KEY: u64 = 3;
 const PLAYBACK_CLOCK_PTS_KEY: u64 = 4;
 /// Clock state code for a paused surface group.
 const PLAYBACK_PAUSED: u64 = 3;
+/// Wire value of the negotiated paused-position PLAY policy.
+const START_POLICY_PAUSED: u64 = vivid_sdk::StartPolicy::Paused as u64;
 /// Interval between background `TRACK_STATUS` queries.
 ///
 /// One outstanding query at a time, so this caps the observer at 20 queries per second across
@@ -106,10 +108,17 @@ impl OuterBridge {
     ) -> io::Result<()> {
         self.incompatible_sources
             .retain(|key, _| current.iter().any(|source| source.key == *key));
-        if !self.session.supports(registry::TIMED_MEDIA_SYNC) {
-            for source in current.iter().filter(|source| {
-                !source.live && source.play_request.start_policy == START_POLICY_SYNCHRONIZED
-            }) {
+        for (policy, profile) in [
+            (START_POLICY_SYNCHRONIZED, registry::TIMED_MEDIA_SYNC),
+            (START_POLICY_PAUSED, registry::TIMED_MEDIA_PAUSED),
+        ] {
+            if self.session.supports(profile) {
+                continue;
+            }
+            for source in current
+                .iter()
+                .filter(|source| !source.live && source.play_request.start_policy == policy)
+            {
                 if self
                     .incompatible_sources
                     .insert(source.key, source.decoder_reset_serial)
@@ -373,10 +382,10 @@ impl OuterBridge {
             return None;
         }
         members.sort_by_key(|source| source.key.track);
-        if members
-            .iter()
-            .any(|source| source_is_effectively_playing(&self.active_sources, source))
-        {
+        if members.iter().any(|source| {
+            self.incompatible_sources.contains_key(&source.key)
+                || source_is_effectively_playing(&self.active_sources, source)
+        }) {
             return None;
         }
         // Vivido refuses PLAY for a surface with no active timed slot. Wait for the ordinary
@@ -399,7 +408,10 @@ impl OuterBridge {
         // nevertheless an explicit producer position, including when PLAY/PAUSE coalesced
         // before this bridge observed a playing edge. Only uncorrelated baseline state needs
         // evidence of a previously published clock.
-        if !self.surface_clock.contains_key(&surface) && request.hold_serial.is_none() {
+        if !self.surface_clock.contains_key(&surface)
+            && request.hold_serial.is_none()
+            && request.start_policy != START_POLICY_PAUSED
+        {
             return None;
         }
         outer
@@ -421,7 +433,13 @@ impl OuterBridge {
             .ok_or_else(|| invalid_data("outer paused clock is missing"))?
             .track
             .clone();
-        match self.session.play_with(&track, bridge_play_options(request)) {
+        let paused = self.session.supports(registry::TIMED_MEDIA_PAUSED);
+        let mut options = bridge_play_options(request);
+        if paused {
+            options.start_policy = vivid_sdk::StartPolicy::Paused;
+            options.minimum_buffer_us = 0;
+        }
+        match self.session.play_with(&track, options) {
             Ok(()) => {}
             // The activation this republication reads is the bridge's own mirror of an
             // independently serviced control connection. A refusal means the outer surface has
@@ -431,10 +449,10 @@ impl OuterBridge {
             }
             Err(error) => return Err(error),
         }
-        // PLAY is the only way to say where a flushed timed surface resumes; the PAUSE that
-        // follows is what keeps it there. Publish the pair together so the outer clock is
-        // positioned without ever running.
-        self.session.pause(&track)?;
+        // Legacy presenters need two requests and may advance between them.
+        if !paused {
+            self.session.pause(&track)?;
+        }
         for track in self
             .tracks
             .values_mut()
@@ -1101,10 +1119,10 @@ fn bridge_play_options(request: vivid_sdk::presenter::BridgePlayRequest) -> vivi
         // A video-only synchronized start can require exactly zero prebuffer.
         minimum_buffer_us: request.minimum_buffer_us,
         maximum_latency_us: request.maximum_latency_us,
-        start_policy: if request.start_policy == START_POLICY_SYNCHRONIZED {
-            vivid_sdk::StartPolicy::Synchronized
-        } else {
-            vivid_sdk::StartPolicy::AfterMinimumBuffer
+        start_policy: match request.start_policy {
+            START_POLICY_PAUSED => vivid_sdk::StartPolicy::Paused,
+            START_POLICY_SYNCHRONIZED => vivid_sdk::StartPolicy::Synchronized,
+            _ => vivid_sdk::StartPolicy::AfterMinimumBuffer,
         },
         // A terminating gateway owns a distinct surface and hold serial domain.
         hold_serial: None,

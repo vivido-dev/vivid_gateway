@@ -112,6 +112,7 @@ fn static_vector_host_does_not_need_timed_media_or_audio_gain() -> io::Result<()
             profile.as_str(),
             vivid_protocol::registry::TIMED_MEDIA
                 | vivid_protocol::registry::TIMED_MEDIA_SYNC
+                | vivid_protocol::registry::TIMED_MEDIA_PAUSED
                 | vivid_protocol::registry::AUDIO_GAIN
         )
     });
