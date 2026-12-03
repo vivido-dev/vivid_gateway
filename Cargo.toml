@@ -77,3 +77,7 @@ multiple_crate_versions = "allow"
 # Reconciliation passes are single ordered protocol transactions; their length is tracked, not
 # linted, until each can be split without reordering outer requests.
 too_many_lines = "allow"
+# Tests assert emptiness on huge or implementation-chosen buffers; `assert!` states that
+# directly, while `assert_eq!` against a typed empty literal needs an ascription per site
+# (new in clippy 1.99, pedantic).
+assert_is_empty = "allow"
