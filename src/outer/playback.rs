@@ -32,10 +32,9 @@ const PLAYBACK_PAUSED: u64 = 3;
 const START_POLICY_PAUSED: u64 = vivid_sdk::StartPolicy::Paused as u64;
 /// Interval between background `TRACK_STATUS` queries.
 ///
-/// One outstanding query at a time, so this caps the observer at 20 queries per second across
-/// every track. Shortening it makes activation and EOS feedback quicker at the cost of more
-/// control-connection traffic.
+/// Default for all bridges and mandatory for timed playback.
 const POSITION_POLL_INTERVAL: Duration = Duration::from_millis(50);
+const LOCAL_ACTIVATION_INTERVAL: Duration = Duration::from_millis(20);
 /// Hold-position workers that may run at once.
 ///
 /// Each worker is a thread blocked on one PAUSE + query round trip for a retiring surface. The cap
@@ -148,10 +147,17 @@ impl OuterBridge {
         let changed_slot_surfaces = current
             .iter()
             .filter_map(|source| {
-                let changed = previous
-                    .iter()
-                    .find(|candidate| candidate.key == source.key)
-                    .is_none_or(|old| old.active != source.active);
+                // A full rebuild has no previous snapshot. Reuse the current
+                // writer's live binding instead of issuing another synchronous
+                // ACTIVATE_TRACK for every unchanged surface on every frame.
+                // New writers start inactive, including after session replacement.
+                let changed = match previous_sources.get(&source.key) {
+                    Some(old) => old.active != source.active,
+                    None if source.live => self.tracks.get(&source.key).is_none_or(|track| {
+                        track.activated != source.active || (source.active && !track.output_ready)
+                    }),
+                    None => true,
+                };
                 changed.then_some(surface_key(source))
             })
             .collect::<HashSet<_>>();
@@ -935,6 +941,15 @@ impl OuterBridge {
         self.play_surface_clock(key, surface_key)
     }
 
+    /// Enables faster readiness checks for a local presenter with many live tracks.
+    ///
+    /// With multiple slots awaiting readiness on an exclusively live bridge, allow
+    /// up to 50 queries per second instead of 20. The observer still has only one
+    /// outstanding query and stops polling live tracks once they become ready.
+    pub fn enable_local_live_activation(&mut self) {
+        self.local_live_activation = true;
+    }
+
     fn poll_playback_progress(&mut self) {
         let Some(observer) = self.position_observer.as_mut() else {
             return;
@@ -1004,7 +1019,6 @@ impl OuterBridge {
         if observer.busy || Instant::now() < self.position_poll_at {
             return;
         }
-        self.position_poll_at = Instant::now() + POSITION_POLL_INTERVAL;
         let mut keys: Vec<_> = self
             .tracks
             .iter()
@@ -1013,6 +1027,18 @@ impl OuterBridge {
             })
             .map(|(key, _)| *key)
             .collect();
+        let interval = if self.local_live_activation
+            && keys.len() > 1
+            && self
+                .tracks
+                .values()
+                .all(|track| track.mode == TrackMode::Live)
+        {
+            LOCAL_ACTIVATION_INTERVAL
+        } else {
+            POSITION_POLL_INTERVAL
+        };
+        self.position_poll_at = Instant::now() + interval;
         keys.sort_by_key(|key| (key.producer, key.context, key.surface, key.track));
         if keys.is_empty() {
             return;

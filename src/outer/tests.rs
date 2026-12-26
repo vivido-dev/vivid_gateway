@@ -1507,18 +1507,8 @@ fn gateway_capture_policy_is_monotonic_and_cannot_be_loosened_by_either_hop() {
 /// leaves the pre-roll allowance exhausted; the next audio write then blocks
 /// that worker before it can send another browser frame.
 #[test]
-#[cfg(unix)]
 fn active_live_raster_and_audio_keep_advancing_without_play() {
-    let directory = tempfile::tempdir().unwrap();
-    let socket = directory.path().join("live-browser.sock");
-    let listener = match TestSocketListener::bind(socket.clone()) {
-        Ok(listener) => listener,
-        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-            eprintln!("skipping live browser socket test: {error}");
-            return;
-        }
-        Err(error) => panic!("live browser listener failed: {error}"),
-    };
+    let listener = vivid_sdk::presenter::SocketListener::bind("tcp:127.0.0.1:0").unwrap();
     let presenter = vivid_sdk::presenter::VirtualVivid::start_eventless(
         listener,
         vivid_sdk::presenter::MediaConfig::default(),
@@ -1530,7 +1520,7 @@ fn active_live_raster_and_audio_keep_advancing_without_play() {
         Secret32::from_hex(&secret).unwrap(),
         DisplayMetrics::default(),
     )
-    .control_endpoint(format!("unix:{}", socket.display()))
+    .control_endpoint(presenter.endpoint())
     .build()
     .unwrap();
 
@@ -1627,9 +1617,10 @@ fn active_live_raster_and_audio_keep_advancing_without_play() {
             height: 1_i64 << 32,
         },
     };
-    bridge
-        .rebuild(&[surface], &[raster, audio], &[node])
-        .unwrap();
+    let surfaces = [surface];
+    let sources = [raster, audio];
+    let nodes = [node];
+    bridge.rebuild(&surfaces, &sources, &nodes).unwrap();
 
     let full = media::raster_frame_body(&vivid_protocol::media::RasterFrame {
         epoch: 1,
@@ -1689,6 +1680,18 @@ fn active_live_raster_and_audio_keep_advancing_without_play() {
         );
         thread::sleep(Duration::from_millis(2));
     }
+
+    // Even an identical ACTIVATE_TRACK advances the physical surface revision.
+    // A media-only rebuild must preserve both live slots without that round trip.
+    let key = surfaces[0].key;
+    let revision = bridge.surfaces[&key].revision();
+    assert!(
+        bridge
+            .rebuild(&surfaces, &sources, &nodes)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(bridge.surfaces[&key].revision(), revision);
 
     let deadline = Instant::now() + Duration::from_secs(2);
     let mut completed = HashSet::new();

@@ -108,7 +108,10 @@ cargo test --test overlay_smoke --features native-vector-testing document::quali
 
 The outer bridge has one bounded background TRACK_STATUS observer with one outstanding query,
 round-robin across tracks awaiting activation and active timed tracks at up to 20 queries per
-second. Control reconciliation and media forwarding do not wait on that observer. In particular,
+second by default. Local presenters can opt into `enable_local_live_activation` to poll at
+up to 50 queries per second while multiple live tracks await readiness and no timed track
+is present. Rebuilding an unchanged live slot preserves its existing physical activation.
+Control reconciliation and media forwarding do not wait on that observer. In particular,
 assembling a fragmented image does not issue a synchronous query per chunk. Timed decoder pre-roll
 uses its existing 32-record bootstrap ceiling and authenticated per-channel credit; it does not
 wait for returned credit or a readiness round trip after every access unit. One pending writer
