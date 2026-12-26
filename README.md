@@ -318,7 +318,9 @@ callback acknowledges it. Each publication gets a fresh outer excerpt revision a
 retains its own original input target, including when the excerpt is unchanged.
 A failed or uncertain publication does not roll back admitted input or lend a new
 grant to an old callback; it must not be retried as an edit. The original presenter
-still rechecks the exact mapped scene and current editor authority at delivery.
+still rechecks current editor authority at delivery. An edit with a replacement range
+or document selection also needs the exact mapped scene. Other typing and composition
+may follow a repaint of the same editor and carries the scene then displayed.
 
 At most 64 typed input records await the caller, each for at most one second locally.
 An overflowing document queue drops document input while ordinary input continues.

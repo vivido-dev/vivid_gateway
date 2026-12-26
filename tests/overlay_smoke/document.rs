@@ -221,6 +221,50 @@ fn send(host: &mut NativeVectorHost, target: &VectorTextTarget, commit: &str) {
         VectorInputResult::Delivered { text: true }
     );
 }
+/// Holds a replacement of the whole test selection at the bridge.
+fn pending_replacement(
+    host: &mut NativeVectorHost,
+    target: &VectorTextTarget,
+    inner: &VirtualVivid,
+    relay: &mut OuterBridge,
+) -> vivid_gateway::DocumentInput {
+    let context = host.editor_state(target).unwrap().document.unwrap();
+    assert_eq!(
+        host.dispatch_document(
+            target,
+            &VectorDocumentEdit {
+                editor: context.editor,
+                revision: context.revision,
+                replacement: Some(0..u32::try_from(context.text.len()).unwrap()),
+                commit: Some("stale range".into()),
+                ..Default::default()
+            }
+        )
+        .unwrap(),
+        VectorInputResult::Delivered { text: true }
+    );
+    pending(inner, relay)
+}
+/// Checks that only typed text held across a repaint reaches its producer.
+fn follows_repaint(
+    range: vivid_gateway::DocumentInput,
+    typed: vivid_gateway::DocumentInput,
+    producer: &OverlaySession,
+    commit: &str,
+    scene: u64,
+) -> io::Result<()> {
+    assert!(
+        !range.forward()?,
+        "document offsets from the old scene followed a repaint"
+    );
+    assert!(typed.forward()?, "typed text was lost to a repaint");
+    let edit = received(producer);
+    assert_eq!(
+        (edit.commit.as_deref(), edit.scene_revision),
+        (Some(commit), scene)
+    );
+    Ok(())
+}
 fn project(inner: &VirtualVivid, relay: &mut OuterBridge) -> io::Result<()> {
     let current = snapshot(inner, &[1, 2]);
     let projection = current.bridge_projection();
@@ -586,8 +630,9 @@ fn composition_before_ack(retained_callback: bool) -> io::Result<()> {
     );
     assert!(pending(&inner, &mut relay).forward()?);
     assert_eq!(received(&first).preedit, Some(("é😀漢".into(), Some(2..6))));
-    send(&mut host, &text, "stale scene");
-    let stale_scene = pending(&inner, &mut relay);
+    let stale_range = pending_replacement(&mut host, &text, &inner, &mut relay);
+    send(&mut host, &text, "across repaint");
+    let across_repaint = pending(&inner, &mut relay);
     // Repaint preedit while preserving the original editor and excerpt revision.
     let a_key = snapshot(&inner, &[1]).bridge_projection().surfaces[0].key;
     let a_id = relay.outer_surface_id(a_key).unwrap();
@@ -626,6 +671,8 @@ fn composition_before_ack(retained_callback: bool) -> io::Result<()> {
         );
         std::thread::sleep(Duration::from_millis(1));
     }
+    // The producer has not published context for scene 2 yet.
+    follows_repaint(stale_range, across_repaint, &first, "across repaint", 2)?;
     let peer_surface =
         relay.outer_surface_id(snapshot(&inner, &[2]).bridge_projection().surfaces[0].key);
     let mut next = original.clone();
@@ -663,10 +710,6 @@ fn composition_before_ack(retained_callback: bool) -> io::Result<()> {
             vivid_protocol::messages::SET_OVERLAY_TEXT_CONTEXT
         );
         assert!(!publication.is_finished());
-        assert!(
-            !stale_scene.forward()?,
-            "old displayed scene gained input after repaint"
-        );
         if retained_callback {
             assert_eq!(
                 host.dispatch_document(
@@ -844,8 +887,9 @@ fn an_accepted_undisplayed_repaint_keeps_the_physical_editor_scene_live() -> io:
         (41, 73, 1)
     );
     assert_eq!(commit.commit.as_deref(), Some("é文漢"));
-    send(&mut host, &text, "old scene");
-    let stale = pending(&inner, &mut relay);
+    let stale_range = pending_replacement(&mut host, &text, &inner, &mut relay);
+    send(&mut host, &text, "across repaint");
+    let across_repaint = pending(&inner, &mut relay);
     project(&inner, &mut relay)?;
     let deadline = Instant::now() + Duration::from_secs(3);
     loop {
@@ -863,10 +907,7 @@ fn an_accepted_undisplayed_repaint_keeps_the_physical_editor_scene_live() -> io:
         std::thread::sleep(Duration::from_millis(1));
     }
     assert_eq!(a.reconcile()?.presented_revision, 2);
-    assert!(
-        !stale.forward()?,
-        "old physical scene gained the newly displayed scene's authority"
-    );
+    follows_repaint(stale_range, across_repaint, &first, "across repaint", 2)?;
     publish(
         &inner,
         &mut relay,
