@@ -149,13 +149,27 @@ fn publish(
     scene: u64,
     context: impl Into<Option<Context>>,
 ) -> io::Result<()> {
+    publish_around_input(inner, relay, host, window, scene, context, true)
+}
+/// Publishes a context, optionally leaving physical input unread at the bridge.
+fn publish_around_input(
+    inner: &VirtualVivid,
+    relay: &mut OuterBridge,
+    host: &mut NativeVectorHost,
+    window: &OverlayWindow,
+    scene: u64,
+    context: impl Into<Option<Context>>,
+    drain: bool,
+) -> io::Result<()> {
     let context = context.into();
     std::thread::scope(|scope| {
         let job = scope.spawn(|| window.set_text_context(scene, context));
         let deadline = Instant::now() + Duration::from_secs(5);
         while !job.is_finished() {
             host.poll();
-            input(inner, relay)?;
+            if drain {
+                input(inner, relay)?;
+            }
             for request in inner.take_overlay_host_requests() {
                 let id = request.id;
                 let surface = request.surface;
@@ -236,7 +250,7 @@ fn pending_replacement(
                 editor: context.editor,
                 revision: context.revision,
                 replacement: Some(0..u32::try_from(context.text.len()).unwrap()),
-                commit: Some("stale range".into()),
+                commit: Some("range".into()),
                 ..Default::default()
             }
         )
@@ -245,7 +259,7 @@ fn pending_replacement(
     );
     pending(inner, relay)
 }
-/// Checks that only typed text held across a repaint reaches its producer.
+/// Checks that edits held across a repaint reach their producer in order.
 fn follows_repaint(
     range: vivid_gateway::DocumentInput,
     typed: vivid_gateway::DocumentInput,
@@ -253,10 +267,13 @@ fn follows_repaint(
     commit: &str,
     scene: u64,
 ) -> io::Result<()> {
-    assert!(
-        !range.forward()?,
-        "document offsets from the old scene followed a repaint"
+    assert!(range.forward()?, "a replacement was lost to a repaint");
+    let edit = received(producer);
+    assert_eq!(
+        (edit.commit.as_deref(), edit.scene_revision),
+        (Some("range"), scene)
     );
+    assert!(edit.replacement.is_some());
     assert!(typed.forward()?, "typed text was lost to a repaint");
     let edit = received(producer);
     assert_eq!(
@@ -1003,6 +1020,120 @@ fn an_accepted_undisplayed_repaint_keeps_the_physical_editor_scene_live() -> io:
             "composition crossed same-ID owners"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn document_offsets_follow_a_repaint_only_with_their_exact_source_revision() -> io::Result<()> {
+    let (inner, _) = overlay_presenter()?;
+    let inner = Arc::new(inner);
+    inner.enable_overlay_host_relay();
+    let listener = TcpPresenterListener::bind()?;
+    let endpoint = listener.endpoint();
+    let mut config = PresenterConfig::terminal_with_overlay(MediaConfig::default());
+    config
+        .supported_profiles
+        .push(registry::OVERLAY_EDITOR.into());
+    let outer = Arc::new(VirtualVivid::start_configured_eventless(listener, config)?);
+    let mut host = NativeVectorHost::attach(Arc::clone(&outer), "")?;
+    let mut relay = OuterBridge::builder(
+        Secret32::from_hex(&pane(&outer, 9)?).map_err(io::Error::other)?,
+        DisplayMetrics::default(),
+    )
+    .control_endpoint(endpoint)
+    .overlay_document_editing(&inner)
+    .build()?;
+    inner.set_overlay_document_host_profiles(&relay.overlay_host_profiles());
+    let first = connect(&inner, 1)?;
+    let second = connect(&inner, 2)?;
+    let a = window_of(&first, 0., 0.)?;
+    let b = window_of(&second, 260., 0.)?;
+    a.present(canvas())?;
+    b.present(canvas())?;
+    project(&inner, &mut relay)?;
+    let target = display(&mut host, &inner, &mut relay, 2);
+    let target = click(&mut host, &target, 10.);
+    clicked(&inner, &mut relay, &first)?;
+    let text = host.text_target(&target).unwrap();
+    publish(&inner, &mut relay, &mut host, &a, 1, context(41, 73))?;
+    let mapped = host.editor_state(&text).unwrap().document.unwrap();
+    assert_eq!(
+        host.dispatch_document(
+            &text,
+            &VectorDocumentEdit {
+                editor: mapped.editor,
+                revision: mapped.revision,
+                selection: Some((1, 0)),
+                ..Default::default()
+            }
+        )?,
+        VectorInputResult::Delivered { text: false }
+    );
+    let selection = pending(&inner, &mut relay);
+    let next = a.submit(canvas())?;
+    accepted(&a, 2)?;
+    project(&inner, &mut relay)?;
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while next.wait(Duration::ZERO)?.is_none() {
+        assert!(Instant::now() < deadline, "repaint was not displayed");
+        let frame = host.prepare(9, 1.)?;
+        host.presented(&frame)?;
+        input(&inner, &mut relay)?;
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(
+        selection.forward()?,
+        "a selection raced a repaint of unchanged text and was lost"
+    );
+    let edit = received(&first);
+    assert_eq!(
+        (edit.selection, edit.revision, edit.scene_revision),
+        (Some((1, 0)), 73, 2)
+    );
+
+    // Republishing unchanged text allocates a new outer revision while this edit
+    // is still unread at the bridge.
+    publish(&inner, &mut relay, &mut host, &a, 2, context(41, 73))?;
+    let replace = |host: &mut NativeVectorHost| {
+        let context = host.editor_state(&text).unwrap().document.unwrap();
+        let edit = VectorDocumentEdit {
+            editor: context.editor,
+            revision: context.revision,
+            replacement: Some(0..u32::try_from(context.text.len()).unwrap()),
+            commit: Some("in flight".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            host.dispatch_document(&text, &edit).unwrap(),
+            VectorInputResult::Delivered { text: true }
+        );
+    };
+    replace(&mut host);
+    publish_around_input(&inner, &mut relay, &mut host, &a, 2, context(41, 73), false)?;
+    assert!(pending(&inner, &mut relay).forward()?);
+    let edit = received(&first);
+    assert_eq!(
+        (edit.commit.as_deref(), edit.revision),
+        (Some("in flight"), 73)
+    );
+
+    // Changed text retires the offsets, whether or not the bridge has read them.
+    replace(&mut host);
+    let held = pending(&inner, &mut relay);
+    replace(&mut host);
+    publish_around_input(&inner, &mut relay, &mut host, &a, 2, context(41, 74), false)?;
+    assert!(!held.forward()?, "offsets outlived the text they named");
+    let end = Instant::now() + Duration::from_millis(100);
+    while Instant::now() < end {
+        input(&inner, &mut relay)?;
+        assert!(relay.take_overlay_document_input().is_empty());
+        for producer in [&first, &second] {
+            if let Some(event) = producer.wait_event(Duration::from_millis(1))? {
+                assert!(!matches!(event, vivid_sdk::OverlayLaneEvent::EditorEdit(_)));
+            }
+        }
+    }
+    assert_eq!(b.reconcile()?.presented_revision, 1);
     Ok(())
 }
 

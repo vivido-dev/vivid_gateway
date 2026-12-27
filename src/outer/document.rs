@@ -386,10 +386,10 @@ impl OuterBridge {
             return Ok(());
         };
         let state = window.lock().expect("document window mutex");
-        let Some(context) = &state.outer else {
+        let (Some(outer), Some(inner)) = (&state.outer, &state.inner) else {
             return Ok(());
         };
-        if edit.validate_context(context).is_err() {
+        if edit.editor != outer.editor {
             return Ok(());
         }
         let Some(revision) = state
@@ -414,12 +414,13 @@ impl OuterBridge {
         };
         edit.address = state.inner_address;
         edit.scene_revision = scene;
-        edit.editor = state
-            .inner
-            .as_ref()
-            .ok_or_else(|| invalid_data("missing source context"))?
-            .editor;
+        edit.editor = inner.editor;
         edit.revision = revision.inner;
+        // Every publication gets a fresh outer revision, even for unchanged text.
+        // Only the source revision tells whether document offsets are still exact.
+        if edit.validate_context(inner).is_err() {
+            return Ok(());
+        }
         let target = revision.target.clone();
         drop(state);
         drop(documents);
