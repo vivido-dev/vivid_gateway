@@ -1,6 +1,6 @@
 [package]
 name = "vivid_gateway"
-version = "1.5.13"
+version = "1.5.14"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
