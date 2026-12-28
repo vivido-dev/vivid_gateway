@@ -23,7 +23,7 @@ native-gpu-testing = ["native-vector-testing", "vivid_sdk/vector-offscreen"]
 
 [dependencies]
 sha2 = "0.11"
-vivid_protocol = { version = "1.5.12", path = "../vivid_protocol" }
+vivid_protocol = { version = "1.5.13", path = "../vivid_protocol" }
 vivid_sdk = { version = "1.5", path = "../vivid_sdk", features = ["presenter"] }
 
 [dev-dependencies]
