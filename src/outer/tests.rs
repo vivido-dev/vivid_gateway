@@ -798,7 +798,7 @@ fn paused_active_surface_waits_for_one_fresh_audio_submission() {
 
 /// One paused, active, audio-only surface attached to a live virtual presenter.
 ///
-/// This is the shape a nested Vivi seek leaves behind: the timed tracks are replaced while
+/// This is the shape a nested Vyu seek leaves behind: the timed tracks are replaced while
 /// the producer stays paused, so no `playing` edge ever reaches the bridge.
 #[cfg(unix)]
 struct PausedSurfaceFixture {

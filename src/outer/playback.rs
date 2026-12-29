@@ -362,7 +362,7 @@ impl OuterBridge {
     /// The paused position one surface holds that the outer session has not been given.
     ///
     /// `playing` is an edge; the position a paused surface sits at is level state. A nested
-    /// producer publishes it as PLAY followed immediately by PAUSE - Vivi does exactly that to
+    /// producer publishes it as PLAY followed immediately by PAUSE - Vyu does exactly that to
     /// place a seek target without starting time - and consecutive projection snapshots coalesce,
     /// so that rising edge is routinely never observed here. A seek also replaces the timed
     /// tracks, and a replacement outer track has no clock of its own. Either way the outer
@@ -863,7 +863,7 @@ impl OuterBridge {
         {
             // PAUSE keeps the surface's slots and decoded output active, so resume must not repeat
             // initial activation or wait for a keyframe. It does need evidence that linked audio
-            // has restarted: playing its retained tail before Vivi has submitted another packet
+            // has restarted: playing its retained tail before Vyu has submitted another packet
             // drains into an underrun, after which audio jumps and video follows the wrong clock.
             // A submission is enough. Waiting for its completion could deadlock on a full paused
             // audio ring, whose capacity is returned only after PLAY starts consuming it.
